@@ -101,7 +101,15 @@ export async function POST(req: Request) {
     console.error("parse failed", status, err instanceof Error ? err.message : err);
     if (status === 401) return NextResponse.json({ error: "The Claude key isn't valid. Check ANTHROPIC_API_KEY." }, { status: 503 });
     if (status === 429 || status === 529) return NextResponse.json({ error: "Claude is busy right now. Try again in a moment." }, { status: 503 });
-    if (status === 400 || status === 402) return NextResponse.json({ error: "Claude couldn't be reached (check credits and the model name)." }, { status: 503 });
+    const detail = err instanceof Error ? err.message.toLowerCase() : "";
+    if (status === 402 || detail.includes("credit balance")) {
+      return NextResponse.json({ error: "The Anthropic account is out of credits. Add credits in the Anthropic Console (Plans & Billing)." }, { status: 503 });
+    }
+    if (status === 404 || detail.includes("model")) {
+      return NextResponse.json({ error: "Claude model name not recognised. Remove ANTHROPIC_MODEL in Vercel or set it to a valid model." }, { status: 503 });
+    }
+    if (status === 403) return NextResponse.json({ error: "The Claude key doesn't have permission. Create a new key in the Anthropic Console." }, { status: 503 });
+    if (status === 400) return NextResponse.json({ error: "Claude rejected that request. Try a smaller photo or fewer words." }, { status: 502 });
     return NextResponse.json({ error: "Something went wrong reading that. Please try again." }, { status: 502 });
   }
 }

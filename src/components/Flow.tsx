@@ -49,6 +49,9 @@ export function Flow() {
   const [micOk, setMicOk] = useState(false);
   const [newFriend, setNewFriend] = useState("");
   const recRef = useRef<any>(null);
+  const wantRef = useRef(false);
+  const [interim, setInterim] = useState("");
+  const [micMsg, setMicMsg] = useState("");
 
   useEffect(() => {
     setMe(load("oioi.me", ""));
@@ -56,7 +59,11 @@ export function Flow() {
     setFriends(f);
     setPresent(f);
     setHandles(load("oioi.handles", {}));
-    setLang(load("oioi.lang", "en-US"));
+    {
+      const nav = (navigator.language || "en-US").toLowerCase();
+      const guess = nav.startsWith("ru") ? "ru-RU" : nav.startsWith("kk") ? "kk-KZ" : "en-US";
+      setLang(load("oioi.lang", guess));
+    }
     setMicOk(!!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
     setReady(true);
   }, []);
@@ -86,31 +93,70 @@ export function Flow() {
 
   function toggleMic() {
     if (listening) {
+      wantRef.current = false;
       recRef.current?.stop();
+      setListening(false);
+      setInterim("");
       return;
     }
     const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!Ctor) return;
-    const rec = new Ctor();
-    rec.lang = lang;
-    rec.interimResults = false;
-    rec.continuous = true;
-    rec.onresult = (e: any) => {
-      let text = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) text += e.results[i][0].transcript + " ";
+    wantRef.current = true;
+    setMicMsg("");
+    const begin = () => {
+      const rec = new Ctor();
+      rec.lang = lang;
+      rec.interimResults = true;
+      rec.continuous = true;
+      rec.maxAlternatives = 1;
+      rec.onresult = (e: any) => {
+        let finalText = "";
+        let partial = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) finalText += r[0].transcript + " ";
+          else partial += r[0].transcript;
+        }
+        setInterim(partial.trim());
+        if (finalText.trim()) setTranscript((t) => (t ? t.trimEnd() + " " : "") + finalText.trim());
+      };
+      rec.onerror = (e: any) => {
+        const code = e?.error;
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          wantRef.current = false;
+          setMicMsg("Microphone is blocked. Allow it in your browser settings, or use the keyboard mic to dictate.");
+        } else if (code === "audio-capture") {
+          wantRef.current = false;
+          setMicMsg("I can't find a microphone.");
+        } else if (code === "language-not-supported") {
+          wantRef.current = false;
+          setMicMsg("This browser can't hear that language. Try English, or type it.");
+        }
+        // "no-speech" and "network" blips: onend restarts below
+      };
+      rec.onend = () => {
+        setInterim("");
+        // browsers (especially Safari/Chrome mobile) stop on silence; keep going until the user taps stop
+        if (wantRef.current) {
+          try {
+            setTimeout(() => wantRef.current && begin(), 250);
+            return;
+          } catch {
+            /* fall through */
+          }
+        }
+        setListening(false);
+      };
+      try {
+        rec.start();
+        recRef.current = rec;
+        setListening(true);
+      } catch {
+        wantRef.current = false;
+        setListening(false);
       }
-      if (text.trim()) setTranscript((t) => (t ? t.trimEnd() + " " : "") + text.trim());
     };
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    try {
-      rec.start();
-      recRef.current = rec;
-      setListening(true);
-    } catch {
-      setListening(false);
-    }
+    begin();
   }
 
   function addFriend() {
@@ -131,7 +177,10 @@ export function Flow() {
       setError("Snap a receipt or tell me what everyone had.");
       return;
     }
+    wantRef.current = false;
     recRef.current?.stop();
+    setListening(false);
+    setInterim("");
     setError("");
     setBusy(true);
     try {
@@ -273,6 +322,8 @@ export function Flow() {
               />
             </label>
 
+            {listening && interim && <p className="fine">…{interim}</p>}
+            {micMsg && <p className="err">{micMsg}</p>}
             <div className="row">
               {micOk ? (
                 <button className={`btn ${listening ? "rec" : "ghost"}`} onClick={toggleMic}>
@@ -281,7 +332,7 @@ export function Flow() {
               ) : (
                 <p className="fine">Tip: use the 🎤 on your keyboard to dictate.</p>
               )}
-              <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Voice language">
+              <select value={lang} onChange={(e) => { wantRef.current = false; recRef.current?.stop(); setListening(false); setLang(e.target.value); }} aria-label="Voice language">
                 {LANGS.map((l) => (
                   <option key={l.code} value={l.code}>
                     {l.label}
