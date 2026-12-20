@@ -15,8 +15,8 @@ export function PayView({ bill, hash }: { bill: Bill; hash: string }) {
   const totals = useMemo(() => computeTotals(bill), [bill]);
   const money = (c: number) => formatMoney(c, bill.currency);
   const label = bill.title || "our bill";
-  const iamKey = `owee.iam.${hash}`;
-  const paidKey = `owee.paid.${hash}`;
+  const iamKey = `oioi.iam.${hash}`;
+  const paidKey = `oioi.paid.${hash}`;
 
   useEffect(() => {
     const saved = load<string | null>(iamKey, null);

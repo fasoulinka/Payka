@@ -51,22 +51,22 @@ export function Flow() {
   const recRef = useRef<any>(null);
 
   useEffect(() => {
-    setMe(load("owee.me", ""));
-    const f = load<string[]>("owee.friends", []);
+    setMe(load("oioi.me", ""));
+    const f = load<string[]>("oioi.friends", []);
     setFriends(f);
     setPresent(f);
-    setHandles(load("owee.handles", {}));
-    setLang(load("owee.lang", "en-US"));
+    setHandles(load("oioi.handles", {}));
+    setLang(load("oioi.lang", "en-US"));
     setMicOk(!!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
     setReady(true);
   }, []);
 
   useEffect(() => {
     if (!ready) return;
-    save("owee.me", me);
-    save("owee.friends", friends);
-    save("owee.handles", handles);
-    save("owee.lang", lang);
+    save("oioi.me", me);
+    save("oioi.friends", friends);
+    save("oioi.handles", handles);
+    save("oioi.lang", lang);
   }, [ready, me, friends, handles, lang]);
 
   const totals = useMemo(() => (bill ? computeTotals(bill) : null), [bill]);

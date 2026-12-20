@@ -233,7 +233,7 @@ export function decodeBill(data: string): Bill | null {
 
 export type PayLink = { id: keyof Handles; label: string; href: string; hasAmount: boolean };
 
-/** Deep links that open the payer's own payment app. Owee never moves money. */
+/** Deep links that open the payer's own payment app. Oioi never moves money. */
 export function paymentLinks(bill: Bill, cents: number, note: string): PayLink[] {
   const amount = (cents / 100).toFixed(2);
   const e = encodeURIComponent;

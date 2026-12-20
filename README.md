@@ -1,9 +1,11 @@
-# Owee (working title)
+# Oioi
 
 Snap a receipt, say who had what, send one link. Friends tap their name and pay: no accounts, no logging.
 
-> **The name "Owee" is a placeholder.** A similar app already uses it. The name lives in one file,
-> `src/lib/config.ts`. Pick and trademark-check the real name before launching.
+> **Name check:** a quick web search found no bill-splitting app called Oioi. It did find an unrelated
+> baby/maternity brand called OiOi (Australia) and a pending US trademark application for OIOI covering
+> furniture. That is not a legal clearance: search the USPTO (and your launch countries) and check the
+> domain and app-store names before launching. The name lives in one file, `src/lib/config.ts`.
 
 ## How it works
 

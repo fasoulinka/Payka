@@ -1,6 +1,5 @@
 // One place for the product name, so renaming is a one-line change.
-// "Owee" is a WORKING TITLE only: a similar app already uses it. Pick and
-// trademark-check the real name before launch.
-export const APP_NAME = "Owee";
+// Before launch: run a proper trademark search for the name (see README).
+export const APP_NAME = "Oioi";
 export const TAGLINE = "Snap it. Say it. Settled.";
 export const DEFAULT_MODEL = "claude-sonnet-5-5";
