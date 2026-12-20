@@ -18,7 +18,7 @@ export function save(key: string, value: unknown) {
 }
 
 /** Shrinks a phone photo so the upload is small and fast (and fits Vercel's request limit). */
-export async function fileToResizedDataUrl(file: File, maxDim = 1600, quality = 0.82): Promise<string> {
+export async function fileToResizedDataUrl(file: File, maxDim = 1280, quality = 0.78): Promise<string> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale));

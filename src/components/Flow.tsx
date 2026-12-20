@@ -187,11 +187,29 @@ export function Flow() {
     setError("");
     setBusy(true);
     try {
-      const res = await fetch("/api/parse", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ image: photo, transcript, me: name, people: present }),
-      });
+      const payload = JSON.stringify({ image: photo, transcript, me: name, people: present });
+      const send = () => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 55_000);
+        return fetch("/api/parse", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: payload,
+          signal: ctl.signal,
+        }).finally(() => clearTimeout(timer));
+      };
+      let res: Response;
+      try {
+        res = await send();
+      } catch {
+        // iOS Safari often drops the first request ("Load failed") after the camera or mic; try once more
+        await new Promise((r) => setTimeout(r, 800));
+        try {
+          res = await send();
+        } catch {
+          throw new Error("Couldn't reach the server. Check your connection and tap Split again. If it keeps happening, retake the photo.");
+        }
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.bill) throw new Error(data.error || "Something went wrong. Please try again.");
       const b: Bill = { ...data.bill, handles };
