@@ -53,6 +53,7 @@ export function Flow() {
   const [newFriend, setNewFriend] = useState("");
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
+  const altsRef = useRef<string[]>([]);
   const [interim, setInterim] = useState("");
   const [micMsg, setMicMsg] = useState("");
 
@@ -111,13 +112,18 @@ export function Flow() {
       rec.lang = lang;
       rec.interimResults = true;
       rec.continuous = true;
-      rec.maxAlternatives = 1;
+      rec.maxAlternatives = 5;
       rec.onresult = (e: any) => {
         let finalText = "";
         let partial = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) finalText += r[0].transcript + " ";
+          if (r.isFinal) {
+            finalText += r[0].transcript + " ";
+            const alts: string[] = [];
+            for (let k = 1; k < r.length; k++) if (r[k]?.transcript) alts.push(String(r[k].transcript).trim());
+            if (alts.length) altsRef.current.push(`${String(r[0].transcript).trim()} | other guesses: ${alts.join(" / ")}`);
+          }
           else partial += r[0].transcript;
         }
         setInterim(partial.trim());
@@ -187,7 +193,7 @@ export function Flow() {
     setError("");
     setBusy(true);
     try {
-      const payload = JSON.stringify({ image: photo, transcript, me: name, people: present });
+      const payload = JSON.stringify({ image: photo, transcript, me: name, people: present, alternatives: altsRef.current.slice(-12) });
       const send = () => {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 55_000);
@@ -338,7 +344,7 @@ export function Flow() {
               <textarea
                 rows={4}
                 value={transcript}
-                onChange={(e) => setTranscript(e.target.value)}
+                onChange={(e) => { altsRef.current = []; setTranscript(e.target.value); }}
                 placeholder="Molly got the ice cream, I had the sushi, we split the fries…"
               />
             </label>

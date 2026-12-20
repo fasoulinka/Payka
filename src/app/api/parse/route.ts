@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Easy there! Too many tries. Wait a few minutes and try again." }, { status: 429 });
   }
 
-  let body: { transcript?: unknown; image?: unknown; me?: unknown; people?: unknown };
+  let body: { alternatives?: unknown; transcript?: unknown; image?: unknown; me?: unknown; people?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -47,6 +47,9 @@ export async function POST(req: Request) {
   }
 
   const transcript = typeof body.transcript === "string" ? body.transcript.trim().slice(0, 2000) : "";
+  const alternatives = Array.isArray(body.alternatives)
+    ? body.alternatives.filter((x): x is string => typeof x === "string").slice(0, 12).map((x) => x.slice(0, 300))
+    : [];
   const me = cleanName(body.me) || "Me";
   const known = Array.isArray(body.people) ? body.people.slice(0, 20).map(cleanName).filter(Boolean) : [];
 
@@ -70,7 +73,8 @@ export async function POST(req: Request) {
     `Call the ${SUBMIT_BILL_TOOL.name} tool with the result. Do not reply in plain text.\n\n` +
     `The speaker's name is "${me}".` +
     (known.length ? ` Friends they often split with: ${known.join(", ")}.` : "") +
-    `\n\nWhat the speaker said (may be empty):\n"""${transcript}"""`;
+    `\n\nWhat the speaker said (may be empty), as typed by speech recognition. It may have misheard rare words, especially dish and drink names:\n"""${transcript}"""` +
+    (alternatives.length ? `\n\nThe recognizer's alternative guesses per phrase (best guess | other guesses):\n${alternatives.map((a) => "- " + a).join("\n")}` : "");
 
   try {
     const client = new Anthropic({ apiKey });
