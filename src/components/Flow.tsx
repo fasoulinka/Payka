@@ -28,8 +28,64 @@ const LANGS = [
   { code: "en-GB", label: "English (UK)" },
   { code: "en-IN", label: "English (India)" },
   { code: "en-AU", label: "English (AU)" },
+  { code: "en-CA", label: "English (Canada)" },
   { code: "ru-RU", label: "Русский" },
   { code: "kk-KZ", label: "Қазақша" },
+  { code: "uz-UZ", label: "Oʻzbekcha" },
+  { code: "ky-KG", label: "Кыргызча" },
+  { code: "uk-UA", label: "Українська" },
+  { code: "tr-TR", label: "Türkçe" },
+  { code: "es-ES", label: "Español (España)" },
+  { code: "es-MX", label: "Español (México)" },
+  { code: "fr-FR", label: "Français" },
+  { code: "de-DE", label: "Deutsch" },
+  { code: "it-IT", label: "Italiano" },
+  { code: "pt-PT", label: "Português (PT)" },
+  { code: "pt-BR", label: "Português (BR)" },
+  { code: "nl-NL", label: "Nederlands" },
+  { code: "pl-PL", label: "Polski" },
+  { code: "cs-CZ", label: "Čeština" },
+  { code: "sk-SK", label: "Slovenčina" },
+  { code: "hu-HU", label: "Magyar" },
+  { code: "ro-RO", label: "Română" },
+  { code: "bg-BG", label: "Български" },
+  { code: "sr-RS", label: "Српски" },
+  { code: "hr-HR", label: "Hrvatski" },
+  { code: "sl-SI", label: "Slovenščina" },
+  { code: "el-GR", label: "Ελληνικά" },
+  { code: "sv-SE", label: "Svenska" },
+  { code: "nb-NO", label: "Norsk" },
+  { code: "da-DK", label: "Dansk" },
+  { code: "fi-FI", label: "Suomi" },
+  { code: "is-IS", label: "Íslenska" },
+  { code: "lt-LT", label: "Lietuvių" },
+  { code: "lv-LV", label: "Latviešu" },
+  { code: "et-EE", label: "Eesti" },
+  { code: "ar-SA", label: "العربية" },
+  { code: "he-IL", label: "עברית" },
+  { code: "fa-IR", label: "فارسی" },
+  { code: "hi-IN", label: "हिन्दी" },
+  { code: "bn-BD", label: "বাংলা" },
+  { code: "ur-PK", label: "اردو" },
+  { code: "ta-IN", label: "தமிழ்" },
+  { code: "te-IN", label: "తెలుగు" },
+  { code: "mr-IN", label: "मराठी" },
+  { code: "gu-IN", label: "ગુજરાતી" },
+  { code: "th-TH", label: "ไทย" },
+  { code: "vi-VN", label: "Tiếng Việt" },
+  { code: "id-ID", label: "Bahasa Indonesia" },
+  { code: "ms-MY", label: "Bahasa Melayu" },
+  { code: "fil-PH", label: "Filipino" },
+  { code: "ja-JP", label: "日本語" },
+  { code: "ko-KR", label: "한국어" },
+  { code: "zh-CN", label: "中文 (普通话)" },
+  { code: "zh-TW", label: "中文 (台灣)" },
+  { code: "yue-Hant-HK", label: "粵語" },
+  { code: "ka-GE", label: "ქართული" },
+  { code: "hy-AM", label: "Հայերեն" },
+  { code: "az-AZ", label: "Azərbaycanca" },
+  { code: "sw-KE", label: "Kiswahili" },
+  { code: "af-ZA", label: "Afrikaans" },
 ];
 
 export function Flow() {
@@ -65,7 +121,10 @@ export function Flow() {
     setHandles(load("oioi.handles", {}));
     {
       const nav = (navigator.language || "en-US").toLowerCase();
-      const guess = nav.startsWith("ru") ? "ru-RU" : nav.startsWith("kk") ? "kk-KZ" : "en-US";
+      const guess =
+        LANGS.find((l) => l.code.toLowerCase() === nav)?.code ||
+        LANGS.find((l) => l.code.toLowerCase().split("-")[0] === nav.split("-")[0])?.code ||
+        "en-US";
       setLang(load("oioi.lang", guess));
     }
     setMicOk(!!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
