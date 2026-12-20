@@ -24,7 +24,10 @@ type Step = "home" | "talk" | "review" | "share";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const LANGS = [
-  { code: "en-US", label: "English" },
+  { code: "en-US", label: "English (US)" },
+  { code: "en-GB", label: "English (UK)" },
+  { code: "en-IN", label: "English (India)" },
+  { code: "en-AU", label: "English (AU)" },
   { code: "ru-RU", label: "Русский" },
   { code: "kk-KZ", label: "Қазақша" },
 ];

@@ -3,7 +3,10 @@
  * below is plain integer maths so totals always add up exactly.
  */
 
-export const CURRENCIES = ["USD", "EUR", "GBP", "KZT", "RUB", "CAD", "AUD", "CHF"] as const;
+export const CURRENCIES = [
+  "USD", "EUR", "GBP", "KZT", "RUB", "CAD", "AUD", "CHF",
+  "JPY", "KRW", "CNY", "HKD", "SGD", "THB", "INR", "AED", "TRY", "PLN", "CZK", "SEK", "NOK", "DKK", "MXN", "BRL", "NZD",
+] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export type Handles = { venmo?: string; paypal?: string; revolut?: string; cashapp?: string };
@@ -29,7 +32,7 @@ export type Totals = {
   settlements: Settlement[];
 };
 
-export const LIMITS = { people: 20, items: 80, name: 40, title: 60, cents: 100_000_000 };
+export const LIMITS = { people: 20, items: 80, name: 70, title: 60, cents: 100_000_000 };
 
 /* ----------------------------- allocation ------------------------------ */
 
