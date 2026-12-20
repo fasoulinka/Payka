@@ -33,6 +33,7 @@ export const SUBMIT_BILL_TOOL = {
       },
       tax: { type: "number", description: "Total tax in major units. 0 if none shown." },
       tip: { type: "number", description: "Tip/service charge in major units. 0 if none shown." },
+      even_fees: { type: "boolean", description: "true only if the speaker explicitly asks to split tax/tip/service equally among everyone. Otherwise false." },
       unclear: { type: "string", description: "One short sentence on anything you were unsure about. Empty if nothing." },
     },
     required: ["people", "payer", "items", "tax", "tip"],
@@ -46,6 +47,8 @@ Rules:
 - Use the exact names of people as the speaker says them. Match spelling variants to one name ("Mollie" and "Molly" are the same person). The speaker refers to themselves as "I", "me", "my" or in another language's equivalent: use the speaker's name provided below for that.
 - An item belongs to the people who had it. If the speaker says "we split the fries" or an item is clearly shared by all, use an empty people list. If two people shared it, list both.
 - If an item is not mentioned by the speaker and you can't tell who had it, use an empty people list (shared by everyone). Mention it briefly in "unclear".
+- By default tax and tip are shared in proportion to what each person had; set even_fees true only if the speaker says to split tax/tip equally.
+- An item for several named people ("the teapot for two", "we shared the pizza") is split equally between exactly those people.
 - Put tax and tip/service charge in "tax" and "tip", not as items. Do not include the receipt's subtotal or total as items.
 - Prices are decimals in the receipt's currency. Never convert currencies.
 - The person may speak English, Russian, Kazakh or any language, possibly with a strong accent, so the transcript may contain misheard words or odd spellings. Dish and drink names are often misheard (e.g. "salep" heard as "clip"). Match a strange-sounding word to the receipt line item or common foreign dish that sounds most similar, using the alternative guesses when given. Interpret it by meaning and by sound ("sushi" for "suchi", "Mollie" for "Molly"). Guess the intended name or dish when it is reasonably clear and mention doubts in "unclear".
@@ -64,6 +67,7 @@ type RawBill = {
   items?: unknown;
   tax?: unknown;
   tip?: unknown;
+  even_fees?: unknown;
   unclear?: unknown;
 };
 
@@ -106,6 +110,7 @@ export function billFromModel(raw: unknown, me: string, knownPeople: string[]): 
     items,
     taxCents: toCents(r.tax),
     tipCents: toCents(r.tip),
+    evenFees: r.even_fees === true,
     handles: {},
   });
   if (!bill) return null;

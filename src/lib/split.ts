@@ -20,6 +20,8 @@ export type Bill = {
   items: Item[];
   taxCents: number;
   tipCents: number;
+  /** true: tax and tip are split equally among everyone; default splits them by what each person had. */
+  evenFees?: boolean;
   handles: Handles;
 };
 
@@ -79,7 +81,7 @@ export function computeTotals(bill: Bill): Totals {
     subtotal += item.cents;
   }
 
-  const weights = people.map((p) => perPerson[p].items);
+  const weights = bill.evenFees ? people.map(() => 1) : people.map((p) => perPerson[p].items);
   const taxShares = allocate(bill.taxCents, weights);
   const tipShares = allocate(bill.tipCents, weights);
   people.forEach((p, i) => {
@@ -200,6 +202,7 @@ export function validateBill(x: unknown): Bill | null {
     items,
     taxCents: Math.max(0, cleanCents(o.taxCents) ?? 0),
     tipCents: Math.max(0, cleanCents(o.tipCents) ?? 0),
+    ...(o.evenFees === true ? { evenFees: true } : {}),
     handles,
   };
 }

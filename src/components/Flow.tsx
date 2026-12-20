@@ -533,6 +533,13 @@ export function Flow() {
             <MoneyInput cents={bill.tipCents} onChange={(c) => patchBill({ tipCents: Math.max(0, c) })} label="Tip" />
           </label>
           <label className="field">
+            <span>Tax &amp; tip split</span>
+            <select value={bill.evenFees ? "even" : "fair"} onChange={(e) => patchBill({ evenFees: e.target.value === "even" ? true : undefined })}>
+              <option value="fair">By what each had</option>
+              <option value="even">Evenly, same for all</option>
+            </select>
+          </label>
+          <label className="field">
             <span>Who paid?</span>
             <select value={bill.payer} onChange={(e) => patchBill({ payer: e.target.value })}>
               {bill.people.map((p) => (

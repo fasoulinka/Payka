@@ -165,3 +165,30 @@ describe("paymentLinks", () => {
     expect(href).toContain("note=a%26b%3Dc%20d");
   });
 });
+
+import { computeTotals as _ct, type Bill as _B } from "./split";
+describe("even fees and shared items", () => {
+  const base: _B = {
+    v: 1, title: "", currency: "USD", payer: "A", people: ["A", "B", "C"],
+    items: [
+      { id: "1", name: "Teapot for two", cents: 1000, people: ["A", "B"] },
+      { id: "2", name: "Cake", cents: 2000, people: ["C"] },
+    ],
+    taxCents: 300, tipCents: 0, handles: {},
+  };
+  it("splits a two-person item equally", () => {
+    const t = _ct(base);
+    expect(t.perPerson.A.items).toBe(500);
+    expect(t.perPerson.B.items).toBe(500);
+  });
+  it("splits tax by what each had by default", () => {
+    const t = _ct(base);
+    expect(t.perPerson.C.tax).toBe(200);
+    expect(t.perPerson.A.tax).toBe(50);
+  });
+  it("splits tax evenly when evenFees is set", () => {
+    const t = _ct({ ...base, evenFees: true });
+    expect([t.perPerson.A.tax, t.perPerson.B.tax, t.perPerson.C.tax]).toEqual([100, 100, 100]);
+    expect(t.perPerson.A.total + t.perPerson.B.total + t.perPerson.C.total).toBe(3300);
+  });
+});
