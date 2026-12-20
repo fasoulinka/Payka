@@ -67,6 +67,7 @@ export async function POST(req: Request) {
   }
 
   const prompt =
+    `Call the ${SUBMIT_BILL_TOOL.name} tool with the result. Do not reply in plain text.\n\n` +
     `The speaker's name is "${me}".` +
     (known.length ? ` Friends they often split with: ${known.join(", ")}.` : "") +
     `\n\nWhat the speaker said (may be empty):\n"""${transcript}"""`;
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
       max_tokens: 2000,
       system: SYSTEM_PROMPT,
       tools: [SUBMIT_BILL_TOOL],
-      tool_choice: { type: "tool", name: SUBMIT_BILL_TOOL.name },
+      tool_choice: { type: "auto" },
       messages: [
         {
           role: "user",
