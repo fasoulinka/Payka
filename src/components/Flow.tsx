@@ -1,0 +1,549 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MascotFrame } from "./Cat";
+import { Screen } from "./Screen";
+import { APP_NAME, TAGLINE } from "@/lib/config";
+import { demoBill, fileToResizedDataUrl, load, newId, save } from "@/lib/client";
+import {
+  CURRENCIES,
+  cleanHandle,
+  cleanName,
+  computeTotals,
+  encodeBill,
+  formatMoney,
+  parseMoneyToCents,
+  sameName,
+  type Bill,
+  type Currency,
+  type Handles,
+  type Item,
+} from "@/lib/split";
+
+type Step = "home" | "talk" | "review" | "share";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const LANGS = [
+  { code: "en-US", label: "English" },
+  { code: "ru-RU", label: "Русский" },
+  { code: "kk-KZ", label: "Қазақша" },
+];
+
+export function Flow() {
+  const [ready, setReady] = useState(false);
+  const [step, setStep] = useState<Step>("home");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState("");
+  const [me, setMe] = useState("");
+  const [friends, setFriends] = useState<string[]>([]);
+  const [present, setPresent] = useState<string[]>([]);
+  const [handles, setHandles] = useState<Handles>({});
+  const [bill, setBill] = useState<Bill | null>(null);
+  const [unclear, setUnclear] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [link, setLink] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [lang, setLang] = useState("en-US");
+  const [listening, setListening] = useState(false);
+  const [micOk, setMicOk] = useState(false);
+  const [newFriend, setNewFriend] = useState("");
+  const recRef = useRef<any>(null);
+
+  useEffect(() => {
+    setMe(load("owee.me", ""));
+    const f = load<string[]>("owee.friends", []);
+    setFriends(f);
+    setPresent(f);
+    setHandles(load("owee.handles", {}));
+    setLang(load("owee.lang", "en-US"));
+    setMicOk(!!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    save("owee.me", me);
+    save("owee.friends", friends);
+    save("owee.handles", handles);
+    save("owee.lang", lang);
+  }, [ready, me, friends, handles, lang]);
+
+  const totals = useMemo(() => (bill ? computeTotals(bill) : null), [bill]);
+
+  /* ------------------------------ actions ------------------------------ */
+
+  async function onPhoto(file: File | undefined) {
+    if (!file) return;
+    setError("");
+    try {
+      setPhoto(await fileToResizedDataUrl(file));
+      setStep("talk");
+    } catch {
+      setError("I couldn't open that photo. Try taking it again.");
+    }
+  }
+
+  function toggleMic() {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = lang;
+    rec.interimResults = false;
+    rec.continuous = true;
+    rec.onresult = (e: any) => {
+      let text = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) text += e.results[i][0].transcript + " ";
+      }
+      if (text.trim()) setTranscript((t) => (t ? t.trimEnd() + " " : "") + text.trim());
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    try {
+      rec.start();
+      recRef.current = rec;
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  }
+
+  function addFriend() {
+    const name = cleanName(newFriend);
+    if (!name || sameName(name, me)) return;
+    if (!friends.some((f) => sameName(f, name))) setFriends([...friends, name]);
+    if (!present.some((f) => sameName(f, name))) setPresent([...present, name]);
+    setNewFriend("");
+  }
+
+  async function split() {
+    const name = cleanName(me);
+    if (!name) {
+      setError("Tell me your name first so I know who “I” is.");
+      return;
+    }
+    if (!photo && !transcript.trim()) {
+      setError("Snap a receipt or tell me what everyone had.");
+      return;
+    }
+    recRef.current?.stop();
+    setError("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ image: photo, transcript, me: name, people: present }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.bill) throw new Error(data.error || "Something went wrong. Please try again.");
+      const b: Bill = { ...data.bill, handles };
+      // remember new people for next time
+      const fresh = b.people.filter((p: string) => !sameName(p, name) && !friends.some((f) => sameName(f, p)));
+      if (fresh.length) setFriends([...friends, ...fresh]);
+      setBill(b);
+      setUnclear(data.unclear || "");
+      setStep("review");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startDemo() {
+    setMe((m) => m || "Kamilla");
+    setBill({ ...demoBill(me || "Kamilla"), handles });
+    setUnclear("");
+    setStep("review");
+  }
+
+  function reset() {
+    setPhoto(null);
+    setTranscript("");
+    setBill(null);
+    setLink("");
+    setUnclear("");
+    setError("");
+    setStep("home");
+  }
+
+  function makeLink() {
+    if (!bill) return;
+    const final: Bill = { ...bill, handles };
+    setLink(`${window.location.origin}/b/${encodeBill(final)}`);
+    setStep("share");
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* the link box is selectable as a fallback */
+    }
+  }
+
+  /* ------------------------------ bill edits --------------------------- */
+
+  const patchBill = (p: Partial<Bill>) => setBill((b) => (b ? { ...b, ...p } : b));
+  const patchItem = (id: string, p: Partial<Item>) =>
+    setBill((b) => (b ? { ...b, items: b.items.map((i) => (i.id === id ? { ...i, ...p } : i)) } : b));
+  const toggleWho = (item: Item, person: string) =>
+    patchItem(item.id, {
+      people: item.people.includes(person) ? item.people.filter((p) => p !== person) : [...item.people, person],
+    });
+  const removeItem = (id: string) => setBill((b) => (b ? { ...b, items: b.items.filter((i) => i.id !== id) } : b));
+  const addItem = () =>
+    setBill((b) => (b ? { ...b, items: [...b.items, { id: newId(), name: "New item", cents: 0, people: [] }] } : b));
+  function addPersonToBill() {
+    const name = cleanName(newFriend);
+    if (!name || !bill || bill.people.some((p) => sameName(p, name))) return;
+    patchBill({ people: [...bill.people, name] });
+    if (!friends.some((f) => sameName(f, name))) setFriends([...friends, name]);
+    setNewFriend("");
+  }
+
+  /* -------------------------------- views ------------------------------ */
+
+  if (!ready) return <Screen tone="lime" title={TAGLINE}><div className="center"><MascotFrame mood="sleepy" tone="lime" /></div></Screen>;
+
+  if (step === "home") {
+    return (
+      <Screen tone="lime" title={<>Snap it.<br />Say it.<br />Settled.</>}>
+        <MascotFrame mood="happy" tone="blue" />
+        <label className="btn big">
+          📸 Snap the receipt
+          <input
+            className="hidden"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              onPhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <button className="btn ghost" onClick={() => setStep("talk")}>
+          No photo? Just tell me
+        </button>
+        <button className="link" onClick={startDemo}>
+          Try a demo bill
+        </button>
+        {error && <p className="err">{error}</p>}
+        <p className="fine">No account. No logging. {APP_NAME} reads the receipt, you say who had what, friends get a link.</p>
+      </Screen>
+    );
+  }
+
+  if (step === "talk") {
+    return (
+      <Screen tone="blue" title={busy ? "Reading it…" : "Who had what?"} kicker="Step 2" onBack={busy ? undefined : () => setStep("home")}>
+        {busy ? (
+          <div className="center">
+            <MascotFrame mood="thinking" tone="peach" />
+            <p className="lead">Counting every cent{photo ? " on that receipt" : ""}…</p>
+          </div>
+        ) : (
+          <>
+            {photo && (
+              <div className="photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo} alt="Your receipt" />
+                <button className="x" onClick={() => setPhoto(null)} aria-label="Remove photo">
+                  ×
+                </button>
+              </div>
+            )}
+
+            <label className="field">
+              <span>Tell me, like you'd tell a friend</span>
+              <textarea
+                rows={4}
+                value={transcript}
+                onChange={(e) => setTranscript(e.target.value)}
+                placeholder="Molly got the ice cream, I had the sushi, we split the fries…"
+              />
+            </label>
+
+            <div className="row">
+              {micOk ? (
+                <button className={`btn ${listening ? "rec" : "ghost"}`} onClick={toggleMic}>
+                  {listening ? "⏺ Listening… tap to stop" : "🎤 Talk instead"}
+                </button>
+              ) : (
+                <p className="fine">Tip: use the 🎤 on your keyboard to dictate.</p>
+              )}
+              <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Voice language">
+                {LANGS.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <label className="field">
+              <span>I'm</span>
+              <input value={me} onChange={(e) => setMe(e.target.value)} placeholder="Your name" maxLength={40} />
+            </label>
+
+            <div className="field">
+              <span>At the table</span>
+              <div className="chips">
+                {friends.map((f) => (
+                  <button
+                    key={f}
+                    className={`chip ${present.some((p) => sameName(p, f)) ? "on" : ""}`}
+                    onClick={() =>
+                      setPresent((p) => (p.some((x) => sameName(x, f)) ? p.filter((x) => !sameName(x, f)) : [...p, f]))
+                    }
+                  >
+                    {f}
+                  </button>
+                ))}
+                <span className="addchip">
+                  <input
+                    value={newFriend}
+                    onChange={(e) => setNewFriend(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addFriend()}
+                    placeholder="+ add"
+                    maxLength={40}
+                    aria-label="Add a friend"
+                  />
+                </span>
+              </div>
+              <small>Optional. I'll also pick up any names you say.</small>
+            </div>
+
+            {error && (
+              <div className="oops">
+                <MascotFrame mood="sad" tone="coral" />
+                <p className="err">{error}</p>
+              </div>
+            )}
+
+            <button className="btn big" onClick={split}>
+              Split it ✨
+            </button>
+          </>
+        )}
+      </Screen>
+    );
+  }
+
+  if (step === "review" && bill && totals) {
+    const money = (c: number) => formatMoney(c, bill.currency);
+    const unassigned = bill.items.filter((i) => i.people.length === 0).length;
+    return (
+      <Screen tone="lav" title="Does this look right?" kicker="Step 3" onBack={() => setStep("talk")}>
+        <label className="field">
+          <span>What was it?</span>
+          <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder="Sushi night" maxLength={60} />
+        </label>
+
+        {unclear && <p className="note">🐾 {unclear}</p>}
+        {unassigned > 0 && !unclear && (
+          <p className="note">
+            {unassigned} item{unassigned > 1 ? "s" : ""} not assigned, so {unassigned > 1 ? "they're" : "it's"} shared by everyone. Tap names to change.
+          </p>
+        )}
+
+        <ul className="items">
+          {bill.items.map((it) => (
+            <li key={it.id} className="item">
+              <div className="itemtop">
+                <input
+                  className="iname"
+                  value={it.name}
+                  onChange={(e) => patchItem(it.id, { name: e.target.value.slice(0, 40) })}
+                  aria-label="Item name"
+                />
+                <MoneyInput cents={it.cents} onChange={(c) => patchItem(it.id, { cents: c })} label={`Price of ${it.name}`} />
+                <button className="x small" onClick={() => removeItem(it.id)} aria-label={`Remove ${it.name}`}>
+                  ×
+                </button>
+              </div>
+              <div className="chips">
+                {bill.people.map((p) => (
+                  <button key={p} className={`chip ${it.people.includes(p) ? "on" : ""}`} onClick={() => toggleWho(it, p)}>
+                    {p}
+                  </button>
+                ))}
+                {it.people.length === 0 && <span className="hint">everyone</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button className="btn ghost" onClick={addItem}>
+          + Add item
+        </button>
+
+        <div className="grid2">
+          <label className="field">
+            <span>Tax</span>
+            <MoneyInput cents={bill.taxCents} onChange={(c) => patchBill({ taxCents: Math.max(0, c) })} label="Tax" />
+          </label>
+          <label className="field">
+            <span>Tip</span>
+            <MoneyInput cents={bill.tipCents} onChange={(c) => patchBill({ tipCents: Math.max(0, c) })} label="Tip" />
+          </label>
+          <label className="field">
+            <span>Who paid?</span>
+            <select value={bill.payer} onChange={(e) => patchBill({ payer: e.target.value })}>
+              {bill.people.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Currency</span>
+            <select value={bill.currency} onChange={(e) => patchBill({ currency: e.target.value as Currency })}>
+              {CURRENCIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="field">
+          <span>Someone missing?</span>
+          <div className="row">
+            <input
+              value={newFriend}
+              onChange={(e) => setNewFriend(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && addPersonToBill()}
+              placeholder="Add a name"
+              maxLength={40}
+            />
+            <button className="btn ghost small" onClick={addPersonToBill}>
+              Add
+            </button>
+          </div>
+        </div>
+
+        <div className="totals card">
+          <h2>Everyone owes</h2>
+          {bill.people.map((p) => (
+            <div key={p} className="trow">
+              <span>
+                {p}
+                {p === bill.payer && <em> paid</em>}
+              </span>
+              <strong>{money(totals.perPerson[p].total)}</strong>
+            </div>
+          ))}
+          <div className="trow sum">
+            <span>Total (incl. tax &amp; tip)</span>
+            <strong>{money(totals.grandTotal)}</strong>
+          </div>
+        </div>
+
+        <details className="card pay">
+          <summary>How should friends pay {bill.payer}? (optional)</summary>
+          <p className="fine">Friends get buttons that open your payment app with the amount filled in. {APP_NAME} never touches money.</p>
+          {(["venmo", "paypal", "cashapp", "revolut"] as const).map((k) => (
+            <label key={k} className="field">
+              <span>{{ venmo: "Venmo", paypal: "PayPal.me", cashapp: "Cash App", revolut: "Revolut.me" }[k]} username</span>
+              <input
+                value={handles[k] ?? ""}
+                onChange={(e) => {
+                  const h = { ...handles };
+                  const v = cleanHandle(e.target.value);
+                  if (v) h[k] = v;
+                  else delete h[k];
+                  setHandles(h);
+                }}
+                placeholder="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+              />
+            </label>
+          ))}
+        </details>
+
+        <button className="btn big" onClick={makeLink}>
+          Looks right, get the link →
+        </button>
+      </Screen>
+    );
+  }
+
+  if (step === "share" && bill && totals) {
+    const money = (c: number) => formatMoney(c, bill.currency);
+    const canShare = typeof navigator !== "undefined" && "share" in navigator;
+    return (
+      <Screen tone="lime" title="Settled! 🎉" kicker="Done" onBack={() => setStep("review")}>
+        <MascotFrame mood="money" tone="peach" />
+        <p className="lead">Send this to the group. Friends tap their name and pay {bill.payer}. No account needed.</p>
+        <input className="linkbox" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" />
+        <div className="row">
+          <button className="btn" onClick={copy}>
+            {copied ? "Copied ✓" : "Copy link"}
+          </button>
+          {canShare && (
+            <button
+              className="btn ghost"
+              onClick={() => navigator.share({ title: `${bill.title || "Our bill"} · ${APP_NAME}`, text: "Here's what everyone owes:", url: link }).catch(() => {})}
+            >
+              Share…
+            </button>
+          )}
+        </div>
+        <div className="card">
+          {totals.settlements.length === 0 && <p className="fine">Nobody owes anything yet.</p>}
+          {totals.settlements.map((s) => (
+            <div key={s.from} className="trow">
+              <span>
+                {s.from} → {s.to}
+              </span>
+              <strong>{money(s.cents)}</strong>
+            </div>
+          ))}
+        </div>
+        <a className="btn ghost" href={link} target="_blank" rel="noopener noreferrer">
+          Preview what friends see
+        </a>
+        <button className="link" onClick={reset}>
+          Split another bill
+        </button>
+        <p className="fine">The bill lives inside the link, so nothing is stored on a server. Ticking “paid” only marks it on that person's own phone.</p>
+      </Screen>
+    );
+  }
+
+  return null;
+}
+
+function MoneyInput({ cents, onChange, label }: { cents: number; onChange: (c: number) => void; label: string }) {
+  const [text, setText] = useState((cents / 100).toFixed(2));
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    if (!focus) setText((cents / 100).toFixed(2));
+  }, [cents, focus]);
+  return (
+    <input
+      className="money"
+      inputMode="decimal"
+      aria-label={label}
+      value={text}
+      onFocus={(e) => {
+        setFocus(true);
+        e.currentTarget.select();
+      }}
+      onBlur={() => setFocus(false)}
+      onChange={(e) => {
+        setText(e.target.value);
+        const c = parseMoneyToCents(e.target.value);
+        if (c !== null) onChange(c);
+      }}
+    />
+  );
+}
