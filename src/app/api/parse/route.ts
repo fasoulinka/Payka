@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Easy there! Too many tries. Wait a few minutes and try again." }, { status: 429 });
   }
 
-  let body: { alternatives?: unknown; transcript?: unknown; image?: unknown; me?: unknown; people?: unknown };
+  let body: { contacts?: unknown; alternatives?: unknown; transcript?: unknown; image?: unknown; me?: unknown; people?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -52,6 +52,8 @@ export async function POST(req: Request) {
     : [];
   const me = cleanName(body.me) || "Me";
   const known = Array.isArray(body.people) ? body.people.slice(0, 20).map(cleanName).filter(Boolean) : [];
+
+  const contacts = Array.isArray(body.contacts) ? body.contacts.slice(0, 60).map(cleanName).filter(Boolean) : [];
 
   let imageBlock: Anthropic.ImageBlockParam | null = null;
   if (typeof body.image === "string" && body.image) {
@@ -72,7 +74,8 @@ export async function POST(req: Request) {
   const prompt =
     `Call the ${SUBMIT_BILL_TOOL.name} tool with the result. Do not reply in plain text.\n\n` +
     `The speaker's name is "${me}".` +
-    (known.length ? ` Friends they often split with: ${known.join(", ")}.` : "") +
+    (known.length ? ` People the speaker marked as present at this meal (include them): ${known.join(", ")}.` : "") +
+    (contacts.length ? ` Spelling reference for names they often split with: ${contacts.join(", ")}.` : "") +
     `\n\nWhat the speaker said (may be empty), as typed by speech recognition. It may have misheard rare words, especially dish and drink names:\n"""${transcript}"""` +
     (alternatives.length ? `\n\nThe recognizer's alternative guesses per phrase (best guess | other guesses):\n${alternatives.map((a) => "- " + a).join("\n")}` : "");
 
@@ -93,14 +96,14 @@ export async function POST(req: Request) {
     });
 
     const call = msg.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-    const parsed = call ? billFromModel(call.input, me, known) : null;
+    const parsed = call ? billFromModel(call.input, me, Array.from(new Set([...known, ...contacts]))) : null;
     if (!parsed || parsed.bill.items.length === 0) {
       return NextResponse.json(
         { error: "I couldn't find any items. Try a clearer photo, or say what everyone had." },
         { status: 422 },
       );
     }
-    return NextResponse.json({ bill: parsed.bill, unclear: parsed.unclear });
+    return NextResponse.json({ bill: parsed.bill, unclear: parsed.unclear, date: parsed.date });
   } catch (err) {
     const status = err instanceof Anthropic.APIError ? err.status : undefined;
     console.error("parse failed", status, err instanceof Error ? err.message : err);

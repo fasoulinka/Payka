@@ -7,7 +7,8 @@ export const SUBMIT_BILL_TOOL = {
   input_schema: {
     type: "object" as const,
     properties: {
-      title: { type: "string", description: "Short title, e.g. the restaurant or occasion. Empty if unknown." },
+      title: { type: "string", description: "Short occasion title, 1-4 words, e.g. \"Sushi night\" or \"Turkish breakfast\" or the restaurant name. Always give one, based on the receipt or what was said." },
+      date: { type: "string", description: "Date printed on the receipt as YYYY-MM-DD. Empty if no date is visible." },
       currency: { type: "string", enum: [...CURRENCIES], description: "ISO currency code. Default USD if unclear." },
       people: {
         type: "array",
@@ -61,6 +62,7 @@ Always answer by calling submit_bill.`;
 type RawItem = { name?: unknown; price?: unknown; people?: unknown };
 type RawBill = {
   title?: unknown;
+  date?: unknown;
   currency?: unknown;
   people?: unknown;
   payer?: unknown;
@@ -77,7 +79,7 @@ const toCents = (x: unknown): number => {
 };
 
 /** Turns the model's tool input into a validated Bill. Returns null if unusable. */
-export function billFromModel(raw: unknown, me: string, knownPeople: string[]): { bill: Bill; unclear: string } | null {
+export function billFromModel(raw: unknown, me: string, knownPeople: string[]): { bill: Bill; unclear: string; date: string } | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as RawBill;
 
@@ -114,5 +116,6 @@ export function billFromModel(raw: unknown, me: string, knownPeople: string[]): 
     handles: {},
   });
   if (!bill) return null;
-  return { bill, unclear: typeof r.unclear === "string" ? r.unclear.slice(0, 240) : "" };
+  const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date.trim()) ? r.date.trim() : "";
+  return { bill, unclear: typeof r.unclear === "string" ? r.unclear.slice(0, 240) : "", date };
 }

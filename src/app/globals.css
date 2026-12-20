@@ -124,3 +124,20 @@ details.pay[open] summary { margin-bottom: 8px; }
 .paybtns { display: flex; flex-direction: column; gap: 10px; }
 .lines .trow { font-weight: 600; font-size: 15px; }
 .lines h2 { margin: 0 0 2px; font-size: 17px; }
+
+/* people bubbles */
+.bubbles { display: flex; flex-wrap: wrap; gap: 14px 12px; padding: 6px 0 4px; }
+.bwrap { position: relative; display: flex; flex-direction: column; align-items: center; width: 84px; animation: bob 3.2s ease-in-out infinite; }
+.bubble { position: relative; width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--ink); font: inherit; font-weight: 900; font-size: 30px; color: var(--ink); cursor: pointer; display: grid; place-items: center; opacity: 0.55; box-shadow: 3px 3px 0 var(--ink); transition: transform 0.12s, opacity 0.12s; }
+.bubble.on { opacity: 1; transform: scale(1.06); box-shadow: 4px 5px 0 var(--ink); }
+.bubble.add { background: #fff; opacity: 1; cursor: default; font-size: 38px; }
+.bubble .shades { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); font-size: 34px; line-height: 1; }
+.bubble .ini { margin-top: 6px; }
+.bubble.on .ini { margin-top: 18px; }
+.bname { margin-top: 6px; font-weight: 800; font-size: 13px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.baddinput { margin-top: 6px; width: 84px; border: 2.5px solid var(--ink); border-radius: 999px; padding: 4px 8px; font: inherit; font-size: 13px; text-align: center; }
+.bx { position: absolute; top: -6px; right: 2px; width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; font-weight: 900; cursor: pointer; line-height: 1; }
+.link.inline { padding: 0; font-size: inherit; }
+.fine.left { text-align: left; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .bwrap { animation: none; } }

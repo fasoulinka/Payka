@@ -10,6 +10,7 @@ import {
   cleanHandle,
   cleanName,
   computeTotals,
+  decodeBill,
   encodeBill,
   formatMoney,
   parseMoneyToCents,
@@ -20,7 +21,23 @@ import {
   type Item,
 } from "@/lib/split";
 
-type Step = "home" | "talk" | "review" | "share";
+type Step = "home" | "talk" | "review" | "share" | "tabs";
+type Entry = { hash: string; title: string; date: string; payer: string; people: string[]; currency: string };
+
+const BUBBLE_COLORS = ["#c6ff4d", "#4da3ff", "#ef6a4f", "#a68bf0", "#ffc98b"];
+function colorFor(name: string) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return BUBBLE_COLORS[h % BUBBLE_COLORS.length];
+}
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function prettyDate(iso: string) {
+  const d = new Date(iso + "T12:00:00");
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const LANGS = [
@@ -107,6 +124,10 @@ export function Flow() {
   const [listening, setListening] = useState(false);
   const [micOk, setMicOk] = useState(false);
   const [newFriend, setNewFriend] = useState("");
+  const [history, setHistory] = useState<Entry[]>([]);
+  const [billDate, setBillDate] = useState("");
+  const [paidTick, setPaidTick] = useState(0);
+  const [editPeople, setEditPeople] = useState(false);
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
   const altsRef = useRef<string[]>([]);
@@ -117,7 +138,8 @@ export function Flow() {
     setMe(load("oioi.me", ""));
     const f = load<string[]>("oioi.friends", []);
     setFriends(f);
-    setPresent(f);
+    setPresent([]);
+    setHistory(load<Entry[]>("oioi.history", []));
     setHandles(load("oioi.handles", {}));
     {
       const nav = (navigator.language || "en-US").toLowerCase();
@@ -137,7 +159,8 @@ export function Flow() {
     save("oioi.friends", friends);
     save("oioi.handles", handles);
     save("oioi.lang", lang);
-  }, [ready, me, friends, handles, lang]);
+    save("oioi.history", history);
+  }, [ready, me, friends, handles, lang, history]);
 
   const totals = useMemo(() => (bill ? computeTotals(bill) : null), [bill]);
 
@@ -252,7 +275,7 @@ export function Flow() {
     setError("");
     setBusy(true);
     try {
-      const payload = JSON.stringify({ image: photo, transcript, me: name, people: present, alternatives: altsRef.current.slice(-12) });
+      const payload = JSON.stringify({ image: photo, transcript, me: name, people: present, contacts: friends, alternatives: altsRef.current.slice(-12) });
       const send = () => {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 55_000);
@@ -283,6 +306,7 @@ export function Flow() {
       if (fresh.length) setFriends([...friends, ...fresh]);
       setBill(b);
       setUnclear(data.unclear || "");
+      setBillDate(data.date || todayISO());
       setStep("review");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -295,6 +319,7 @@ export function Flow() {
     setMe((m) => m || "Kamilla");
     setBill({ ...demoBill(me || "Kamilla"), handles });
     setUnclear("");
+    setBillDate(todayISO());
     setStep("review");
   }
 
@@ -311,7 +336,19 @@ export function Flow() {
   function makeLink() {
     if (!bill) return;
     const final: Bill = { ...bill, handles };
-    setLink(`${window.location.origin}/b/${encodeBill(final)}`);
+    const hash = encodeBill(final);
+    setLink(`${window.location.origin}/b/${hash}`);
+    const entry: Entry = {
+      hash,
+      title: final.title.trim() || `Bill · ${prettyDate(billDate || todayISO())}`,
+      date: billDate || todayISO(),
+      payer: final.payer,
+      people: final.people,
+      currency: final.currency,
+    };
+    setHistory((h) => [entry, ...h.filter((x) => x.hash !== hash)].slice(0, 60));
+    const fresh = final.people.filter((p) => !sameName(p, me) && !friends.some((f) => sameName(f, p)));
+    if (fresh.length) setFriends([...friends, ...fresh]);
     setStep("share");
   }
 
@@ -345,6 +382,42 @@ export function Flow() {
     setNewFriend("");
   }
 
+  const unpaidOf = (e: Entry) => {
+    const b = decodeBill(e.hash);
+    if (!b) return { total: 0, rows: [] as { name: string; cents: number; paid: boolean }[] };
+    const paid = load<Record<string, boolean>>(`oioi.paid.${e.hash}`, {});
+    const rows = computeTotals(b).settlements.map((s) => ({ name: s.from, cents: s.cents, paid: !!paid[s.from] }));
+    return { total: rows.filter((r) => !r.paid).reduce((a, r) => a + r.cents, 0), rows };
+  };
+  void paidTick;
+  const openTabs = history.filter((e) => unpaidOf(e).total > 0).length;
+  function togglePaidFor(e: Entry, name: string) {
+    const key = `oioi.paid.${e.hash}`;
+    const cur = load<Record<string, boolean>>(key, {});
+    save(key, { ...cur, [name]: !cur[name] });
+    setPaidTick((t) => t + 1);
+  }
+  function pastGroups() {
+    const seen = new Set<string>();
+    const out: string[][] = [];
+    for (const e of history) {
+      const names = e.people.filter((p) => !sameName(p, me));
+      const key = names.map((n) => n.toLowerCase()).sort().join("|");
+      if (names.length < 2 || seen.has(key)) continue;
+      seen.add(key);
+      out.push(names);
+      if (out.length >= 4) break;
+    }
+    return out;
+  }
+  const isPresent = (f: string) => present.some((p) => sameName(p, f));
+  const togglePresent = (f: string) =>
+    setPresent((p) => (p.some((x) => sameName(x, f)) ? p.filter((x) => !sameName(x, f)) : [...p, f]));
+  function removeContact(f: string) {
+    setFriends((fs) => fs.filter((x) => !sameName(x, f)));
+    setPresent((p) => p.filter((x) => !sameName(x, f)));
+  }
+
   /* -------------------------------- views ------------------------------ */
 
   if (!ready) return <Screen tone="lime" title={TAGLINE}><div className="center"><MascotFrame mood="sleepy" tone="lime" /></div></Screen>;
@@ -369,6 +442,11 @@ export function Flow() {
         <button className="btn ghost" onClick={() => setStep("talk")}>
           No photo? Just tell me
         </button>
+        {history.length > 0 && (
+          <button className="btn ghost" onClick={() => setStep("tabs")}>
+            📒 My tabs{openTabs > 0 ? ` · ${openTabs} still open` : ""}
+          </button>
+        )}
         <button className="link" onClick={startDemo}>
           Try a demo bill
         </button>
@@ -433,31 +511,59 @@ export function Flow() {
             </label>
 
             <div className="field">
-              <span>At the table</span>
-              <div className="chips">
-                {friends.map((f) => (
-                  <button
-                    key={f}
-                    className={`chip ${present.some((p) => sameName(p, f)) ? "on" : ""}`}
-                    onClick={() =>
-                      setPresent((p) => (p.some((x) => sameName(x, f)) ? p.filter((x) => !sameName(x, f)) : [...p, f]))
-                    }
-                  >
-                    {f}
-                  </button>
+              <span>Who's here?</span>
+              {pastGroups().length > 0 && (
+                <div className="chips">
+                  {pastGroups().map((g) => (
+                    <button key={g.join("|")} className="chip" onClick={() => setPresent(g)}>
+                      👯 {g.slice(0, 3).join(", ")}
+                      {g.length > 3 ? ` +${g.length - 3}` : ""}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="bubbles">
+                {friends.map((f, i) => (
+                  <div key={f} className="bwrap" style={{ animationDelay: `${(i % 5) * -0.7}s` }}>
+                    <button
+                      className={`bubble ${isPresent(f) ? "on" : ""}`}
+                      style={{ background: colorFor(f) }}
+                      onClick={() => togglePresent(f)}
+                      aria-pressed={isPresent(f)}
+                    >
+                      {isPresent(f) && <span className="shades" aria-hidden>😎</span>}
+                      <span className="ini">{(f[0] || "?").toUpperCase()}</span>
+                    </button>
+                    <span className="bname">{f}</span>
+                    {editPeople && (
+                      <button className="bx" onClick={() => removeContact(f)} aria-label={`Remove ${f}`}>
+                        ×
+                      </button>
+                    )}
+                  </div>
                 ))}
-                <span className="addchip">
+                <div className="bwrap">
+                  <span className="bubble add">+</span>
                   <input
+                    className="baddinput"
                     value={newFriend}
                     onChange={(e) => setNewFriend(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && addFriend()}
-                    placeholder="+ add"
+                    onBlur={addFriend}
+                    placeholder="add name"
                     maxLength={40}
-                    aria-label="Add a friend"
+                    aria-label="Add a person"
                   />
-                </span>
+                </div>
               </div>
-              <small>Optional. I'll also pick up any names you say.</small>
+              <small>
+                Tap who's at this meal. Only the ones with shades are included. I'll also pick up any names you say.{" "}
+                {friends.length > 0 && (
+                  <button className="link inline" onClick={() => setEditPeople((v) => !v)}>
+                    {editPeople ? "Done" : "Edit contacts"}
+                  </button>
+                )}
+              </small>
             </div>
 
             {error && (
@@ -472,6 +578,61 @@ export function Flow() {
             </button>
           </>
         )}
+      </Screen>
+    );
+  }
+
+  if (step === "tabs") {
+    const money = (c: number, cur: string) => formatMoney(c, cur);
+    return (
+      <Screen tone="peach" title="My tabs" kicker="Saved on this phone" onBack={() => setStep("home")}>
+        {history.length === 0 && <p className="lead">Nothing yet. Split a bill and it shows up here.</p>}
+        {history.map((e) => {
+          const u = unpaidOf(e);
+          return (
+            <div key={e.hash} className="card">
+              <div className="trow">
+                <span>
+                  {e.title}
+                  <br />
+                  <small className="fine left">{prettyDate(e.date)} · {e.payer} paid</small>
+                </span>
+                <strong>{u.total > 0 ? `${money(u.total, e.currency)} open` : "Settled ✓"}</strong>
+              </div>
+              {u.rows.map((r) => (
+                <div key={r.name} className="trow">
+                  <span>{r.name}</span>
+                  <button className={`chip ${r.paid ? "on" : ""}`} onClick={() => togglePaidFor(e, r.name)}>
+                    {r.paid ? "Paid ✓" : `Owes ${money(r.cents, e.currency)}`}
+                  </button>
+                </div>
+              ))}
+              <div className="row">
+                <button
+                  className="btn ghost"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(`${window.location.origin}/b/${e.hash}`);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1800);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                >
+                  {copied ? "Copied ✓" : "Copy link"}
+                </button>
+                <a className="btn ghost" href={`/b/${e.hash}`}>
+                  Open
+                </a>
+                <button className="link" onClick={() => setHistory((h) => h.filter((x) => x.hash !== e.hash))}>
+                  Remove
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        <p className="fine">Tabs live on this phone only. Tick “Paid” when someone pays you back. Link and tick stay in sync with the payer page.</p>
       </Screen>
     );
   }
