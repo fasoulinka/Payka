@@ -116,7 +116,8 @@ describe("validateBill + link codec", () => {
       items: [{ id: "1", name: "Ролл", cents: 1250, people: ["Molly"] }],
       handles: { venmo: "kamilla-s" },
     });
-    expect(decodeBill(encodeBill(bill))).toEqual(bill);
+    const noIds = (b: typeof bill | null) => ({ ...b, items: b!.items.map(({ id: _id, ...r }) => r) });
+    expect(noIds(decodeBill(encodeBill(bill)))).toEqual(noIds(bill));
   });
 
   it("matches names case-insensitively and drops junk", () => {
@@ -207,5 +208,35 @@ describe("payment methods", () => {
   it("monzo only for GBP and carries the amount", () => {
     expect(_pl(mk({ monzo: "kam" }, "USD"), 500, "n")).toHaveLength(0);
     expect(_pl(mk({ monzo: "kam" }, "GBP"), 500, "n")[0].href).toContain("/kam/5.00");
+  });
+});
+
+import { encodeBill as _enc, decodeBill as _dec } from "./split";
+describe("link codec", () => {
+  const bill: _B = {
+    v: 1, title: "Sushi night", currency: "USD", payer: "Kamilla", people: ["Kamilla", "Molly", "Dani"],
+    items: [
+      { id: "i0", name: "Dragon roll", cents: 1600, people: ["Kamilla"] },
+      { id: "i1", name: "Edamame", cents: 600, people: [] },
+      { id: "i2", name: "Salep (hot drink)", cents: 450, people: ["Molly", "Dani"] },
+      { id: "i3", name: "Miso soup", cents: 500, people: ["Dani"] },
+      { id: "i4", name: "Green tea", cents: 300, people: ["Molly"] },
+    ],
+    taxCents: 210, tipCents: 400, evenFees: true, handles: { venmo: "kamilla", zelle: "kam@example.com" },
+  };
+  it("round-trips", () => {
+    const noIds = (b: _B | null) => ({ ...b, items: b!.items.map(({ id: _id, ...r }) => r) });
+    expect(noIds(_dec(_enc(bill)))).toEqual(noIds(bill));
+  });
+  it("is much shorter than the old format", () => {
+    const old = btoa(JSON.stringify(bill)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    expect(_enc(bill).length).toBeLessThan(old.length * 0.7);
+  });
+  it("still opens old links", () => {
+    const old = btoa(JSON.stringify(bill)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    expect(_dec(old)?.items.length).toBe(5);
+  });
+  it("rejects garbage", () => {
+    expect(_dec("zAAAA")).toBeNull();
   });
 });

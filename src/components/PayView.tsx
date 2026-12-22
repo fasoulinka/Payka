@@ -7,7 +7,7 @@ import { APP_NAME } from "@/lib/config";
 import { load, save } from "@/lib/client";
 import { allocate, computeTotals, formatMoney, participants, paymentLinks, type Bill } from "@/lib/split";
 
-export function PayView({ bill, hash }: { bill: Bill; hash: string }) {
+export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: string }) {
   const [ready, setReady] = useState(false);
   const [iam, setIam] = useState<string | null>(null);
   const [paid, setPaid] = useState<Record<string, boolean>>({});
@@ -19,11 +19,13 @@ export function PayView({ bill, hash }: { bill: Bill; hash: string }) {
   const paidKey = `oioi.paid.${hash}`;
 
   useEffect(() => {
+    const fromLink = who ? bill.people.find((p) => p.toLowerCase() === who.toLowerCase()) : undefined;
     const saved = load<string | null>(iamKey, null);
-    if (saved && bill.people.includes(saved)) setIam(saved);
+    if (fromLink) setIam(fromLink);
+    else if (saved && bill.people.includes(saved)) setIam(saved);
     setPaid(load(paidKey, {}));
     setReady(true);
-  }, [bill.people, iamKey, paidKey]);
+  }, [bill.people, iamKey, paidKey, who]);
 
   function pick(name: string) {
     setIam(name);
@@ -94,6 +96,17 @@ export function PayView({ bill, hash }: { bill: Bill; hash: string }) {
   }
 
   const mine = totals.perPerson[iam];
+  const payButton = (l: ReturnType<typeof paymentLinks>[number], primary: boolean) =>
+    l.href ? (
+      <a key={l.id} className={`btn ${primary ? "big" : "ghost"}`} href={l.href} target="_blank" rel="noopener noreferrer">
+        Pay with {l.label}
+      </a>
+    ) : (
+      <button key={l.id} className={`btn ${primary ? "big" : "ghost"}`} onClick={() => copyText(l.id, l.copy || "")}>
+        {copied === l.id ? "Copied ✓" : `${l.label}: copy ${l.id === "zelle" ? "email / phone" : "details"}`}
+        <small className="sub">{l.copy}</small>
+      </button>
+    );
 
   /* ------------------------- the person who paid ----------------------- */
   if (iam === bill.payer) {
@@ -139,20 +152,15 @@ export function PayView({ bill, hash }: { bill: Bill; hash: string }) {
 
       {mine.total > 0 && !isPaid && (
         <div className="paybtns">
-          {links.map((l) =>
-            l.href ? (
-              <a key={l.id} className="btn big" href={l.href} target="_blank" rel="noopener noreferrer">
-                Pay with {l.label}
-              </a>
-            ) : (
-              <button key={l.id} className="btn big alt" onClick={() => copyText(l.id, l.copy || "")}>
-                {copied === l.id ? "Copied ✓" : `${l.label}: copy ${l.id === "zelle" ? "email / phone" : "details"}`}
-                <small className="sub">{l.copy}</small>
-              </button>
-            ),
-          )}
           {links.length === 0 && <p className="note">{bill.payer} hasn't added a way to pay yet. Ask them how they'd like to be paid.</p>}
-          {links.some((l) => !l.hasAmount) && <p className="fine">Some apps don't take an amount from a link, so send exactly {money(mine.total)}.</p>}
+          {links.slice(0, 1).map((l) => payButton(l, true))}
+          {links.length > 1 && (
+            <details className="more">
+              <summary>Other ways to pay</summary>
+              <div className="paybtns">{links.slice(1).map((l) => payButton(l, false))}</div>
+            </details>
+          )}
+          {links.some((l) => !l.hasAmount) && <p className="fine">Some apps can't take the amount from a link, so send exactly {money(mine.total)}.</p>}
         </div>
       )}
       {mine.total > 0 && (

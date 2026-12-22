@@ -130,6 +130,9 @@ export function Flow() {
   const [paidTick, setPaidTick] = useState(0);
   const [editPeople, setEditPeople] = useState(false);
   const [editMe, setEditMe] = useState(false);
+  const [editingHash, setEditingHash] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState("");
+  const [payPick, setPayPick] = useState<keyof Handles | null>(null);
   const [toast, setToast] = useState("");
   const [busyIdx, setBusyIdx] = useState(0);
   const recRef = useRef<any>(null);
@@ -332,6 +335,8 @@ export function Flow() {
   }
 
   function reset() {
+    setEditingHash(null);
+    setSentTo("");
     setPhoto(null);
     setTranscript("");
     setBill(null);
@@ -354,7 +359,12 @@ export function Flow() {
       people: final.people,
       currency: final.currency,
     };
-    setHistory((h) => [entry, ...h.filter((x) => x.hash !== hash)].slice(0, 60));
+    if (editingHash && editingHash !== hash) {
+      const oldPaid = load<Record<string, boolean>>(`oioi.paid.${editingHash}`, {});
+      save(`oioi.paid.${hash}`, oldPaid);
+    }
+    setHistory((h) => [entry, ...h.filter((x) => x.hash !== hash && x.hash !== editingHash)].slice(0, 60));
+    setEditingHash(null);
     const fresh = final.people.filter((p) => !sameName(p, me) && !friends.some((f) => sameName(f, p)));
     if (fresh.length) setFriends([...friends, ...fresh]);
     setStep("share");
@@ -432,6 +442,35 @@ export function Flow() {
   function removeContact(f: string) {
     setFriends((fs) => fs.filter((x) => !sameName(x, f)));
     setPresent((p) => p.filter((x) => !sameName(x, f)));
+  }
+
+  async function sendTo(hash: string, title: string, payer: string, currency: string, name: string, cents: number) {
+    const url = `${window.location.origin}/b/${hash}?for=${encodeURIComponent(name)}`;
+    const text = `Hey ${name}! Your share for ${title || "our bill"} is ${formatMoney(cents, currency)}. Tap to pay ${payer}:`;
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      try {
+        await navigator.share({ text, url });
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setSentTo(`${hash}:${name}`);
+      setTimeout(() => setSentTo(""), 1800);
+    } catch {
+      /* ignore */
+    }
+  }
+  function editBill(e: Entry) {
+    const b = decodeBill(e.hash);
+    if (!b) return;
+    setBill(b);
+    setBillDate(e.date);
+    setUnclear("");
+    setEditingHash(e.hash);
+    setStep("review");
   }
 
   /* -------------------------------- views ------------------------------ */
@@ -626,12 +665,22 @@ export function Flow() {
               {u.rows.map((r) => (
                 <div key={r.name} className="trow">
                   <span>{r.name}</span>
-                  <button className={`chip ${r.paid ? "on" : ""}`} onClick={() => togglePaidFor(e, r.name)}>
-                    {r.paid ? "Paid ✓" : `Owes ${money(r.cents, e.currency)}`}
-                  </button>
+                  <span className="row2">
+                    {!r.paid && (
+                      <button className="link inline" onClick={() => sendTo(e.hash, e.title, e.payer, e.currency, r.name, r.cents)}>
+                        {sentTo === `${e.hash}:${r.name}` ? "Copied ✓" : "Remind"}
+                      </button>
+                    )}
+                    <button className={`chip ${r.paid ? "on" : ""}`} onClick={() => togglePaidFor(e, r.name)}>
+                      {r.paid ? "Paid ✓" : `Owes ${money(r.cents, e.currency)}`}
+                    </button>
+                  </span>
                 </div>
               ))}
               <div className="row">
+                <button className="btn ghost" onClick={() => editBill(e)}>
+                  Edit
+                </button>
                 <button
                   className="btn ghost"
                   onClick={async () => {
@@ -646,9 +695,6 @@ export function Flow() {
                 >
                   {copied ? "Copied ✓" : "Copy link"}
                 </button>
-                <a className="btn ghost" href={`/b/${e.hash}`}>
-                  Open
-                </a>
                 <button className="link" onClick={() => setHistory((h) => h.filter((x) => x.hash !== e.hash))}>
                   Remove
                 </button>
@@ -656,7 +702,7 @@ export function Flow() {
             </div>
           );
         })}
-        <p className="fine">Bills live on this phone only. Tick “Paid” when someone pays you back. Link and tick stay in sync with the payer page.</p>
+        <p className="fine">Bills live on this phone only. Tick “Paid” when someone pays you back.</p>
       </Screen>
     );
   }
@@ -665,7 +711,7 @@ export function Flow() {
     const money = (c: number) => formatMoney(c, bill.currency);
     const unassigned = bill.items.filter((i) => i.people.length === 0).length;
     return (
-      <Screen key={step} tone="lav" title="Does this look right?" kicker="Step 3" onBack={() => setStep("talk")}>
+      <Screen key={step} tone="lav" title="Does this look right?" onBack={() => setStep(editingHash ? "bills" : "talk")}>
         <label className="field">
           <span>What was it?</span>
           <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder="Sushi night" maxLength={60} />
@@ -775,32 +821,38 @@ export function Flow() {
           </div>
         </div>
 
-        <details className="card pay" open={Object.keys(handles).length === 0}>
-          <summary>How should friends pay {bill.payer}?</summary>
-          <p className="fine">Add once, saved on this phone. Friends get a button that opens your app. {APP_NAME} never touches money.</p>
-          {HANDLE_KEYS.map((k) => (
-            <label key={k} className="field">
-              <span>
-                {{ venmo: "Venmo", paypal: "PayPal.me", cashapp: "Cash App", revolut: "Revolut.me", monzo: "Monzo.me (GBP)", wise: "Wise pay link", zelle: "Zelle", other: "Bank / Kaspi / other" }[k]}
-              </span>
+        <div className="pay">
+          <p className="mini-title">How should friends pay {bill.payer}?</p>
+          <div className="chips">
+            {HANDLE_KEYS.map((k) => (
+              <button key={k} className={`chip ${handles[k] ? "on" : ""} ${payPick === k ? "pick" : ""}`} onClick={() => setPayPick(payPick === k ? null : k)}>
+                {handles[k] ? "✓ " : ""}
+                {{ venmo: "Venmo", paypal: "PayPal", cashapp: "Cash App", revolut: "Revolut", monzo: "Monzo", wise: "Wise", zelle: "Zelle", other: "Bank / other" }[k]}
+              </button>
+            ))}
+          </div>
+          {payPick && (
+            <>
               <input
-                value={handles[k] ?? ""}
+                autoFocus
+                value={handles[payPick] ?? ""}
                 onChange={(e) => {
                   const h = { ...handles };
                   const raw = e.target.value.slice(0, 80);
-                  if (raw.trim()) h[k] = raw;
-                  else delete h[k];
+                  if (raw.trim()) h[payPick] = raw;
+                  else delete h[payPick];
                   setHandles(h);
                 }}
-                placeholder={{ venmo: "username", paypal: "username", cashapp: "cashtag", revolut: "username", monzo: "username", wise: "username", zelle: "email or phone", other: "e.g. Kaspi +7 701 000 00 00, or IBAN" }[k]}
+                placeholder={{ venmo: "Venmo username", paypal: "PayPal.me username", cashapp: "Cash App cashtag", revolut: "Revolut.me username", monzo: "Monzo.me username (GBP bills)", wise: "Wise pay-link username", zelle: "Zelle email or phone", other: "e.g. Kaspi +7 701 000 00 00, or IBAN" }[payPick]}
                 autoCapitalize="none"
                 autoCorrect="off"
-                inputMode={k === "zelle" ? "email" : "text"}
+                inputMode={payPick === "zelle" ? "email" : "text"}
               />
-              {handles[k] && !cleanHandleFor(k, handles[k]) && <small className="err">That doesn't look right, so it won't be added.</small>}
-            </label>
-          ))}
-        </details>
+              {handles[payPick] && !cleanHandleFor(payPick, handles[payPick]) && <small className="err">That doesn't look right, so it won't be added.</small>}
+            </>
+          )}
+          <p className="fine left">Saved on this phone. Friends get a button that opens your app. {APP_NAME} never touches money.</p>
+        </div>
 
         <button className="btn big stick" onClick={makeLink}>
           Looks right, get the link →
@@ -811,36 +863,28 @@ export function Flow() {
 
   if (step === "share" && bill && totals) {
     const money = (c: number) => formatMoney(c, bill.currency);
-    const canShare = typeof navigator !== "undefined" && "share" in navigator;
+    const hash = link.split("/b/")[1] || "";
     return (
-      <Screen key={step} tone="lime" title="Settled! 🎉" onBack={() => setStep("review")}>
-        <MascotFrame mood="money" tone="peach" />
-        <p className="lead">Send this to the group. Friends tap their name and pay {bill.payer}. No account needed.</p>
-        <input className="linkbox" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" />
-        <div className="row">
-          <button className="btn" onClick={copy}>
-            {copied ? "Copied ✓" : "Copy link"}
-          </button>
-          {canShare && (
-            <button
-              className="btn ghost"
-              onClick={() => navigator.share({ title: `${bill.title || "Our bill"} · ${APP_NAME}`, text: "Here's what everyone owes:", url: link }).catch(() => {})}
-            >
-              Share…
-            </button>
-          )}
-        </div>
-        <div className="card">
-          {totals.settlements.length === 0 && <p className="fine">Nobody owes anything yet.</p>}
+      <Screen key={step} tone="lime" title="Send it" onBack={() => setStep("review")}>
+        <p className="lead">Each friend gets their own link, so nobody has to pick their name.</p>
+        <div className="card flat">
+          {totals.settlements.length === 0 && <p className="fine">Nobody owes anything.</p>}
           {totals.settlements.map((s) => (
             <div key={s.from} className="trow">
               <span>
-                {s.from} → {s.to}
+                <strong>{s.from}</strong>
+                <br />
+                <small className="fine left">{money(s.cents)}</small>
               </span>
-              <strong>{money(s.cents)}</strong>
+              <button className="btn small" onClick={() => sendTo(hash, bill.title, bill.payer, bill.currency, s.from, s.cents)}>
+                {sentTo === `${hash}:${s.from}` ? "Copied ✓" : "Send"}
+              </button>
             </div>
           ))}
         </div>
+        <button className="link" onClick={copy}>
+          {copied ? "Copied ✓" : "Or copy one link for the group chat"}
+        </button>
         <button
           className="btn big stick"
           onClick={() => {
@@ -848,7 +892,10 @@ export function Flow() {
             setToast("✓ Saved in My bills");
           }}
         >
-          Done ✓
+          Done
+        </button>
+        <button className="link" onClick={() => setStep("review")}>
+          ✏️ Edit the bill
         </button>
         <p className="fine">Saved in My bills on this phone. Tick people off there as they pay you back.</p>
       </Screen>

@@ -4,7 +4,7 @@ import { PayView } from "@/components/PayView";
 import { Screen } from "@/components/Screen";
 import { decodeBill } from "@/lib/split";
 
-type Props = { params: Promise<{ data: string }> };
+type Props = { params: Promise<{ data: string }>; searchParams?: Promise<{ for?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { data } = await params;
@@ -15,8 +15,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function BillPage({ params }: Props) {
+export default async function BillPage({ params, searchParams }: Props) {
   const { data } = await params;
+  const who = (await searchParams)?.for;
   const bill = decodeBill(data);
   if (!bill) {
     return (
@@ -29,5 +30,5 @@ export default async function BillPage({ params }: Props) {
       </Screen>
     );
   }
-  return <PayView bill={bill} hash={data.slice(0, 24)} />;
+  return <PayView bill={bill} hash={data} who={typeof who === "string" ? who : undefined} />;
 }

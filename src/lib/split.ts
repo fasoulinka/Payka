@@ -3,6 +3,8 @@
  * below is plain integer maths so totals always add up exactly.
  */
 
+import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
+
 export const CURRENCIES = [
   "USD", "EUR", "GBP", "KZT", "RUB", "CAD", "AUD", "CHF",
   "JPY", "KRW", "CNY", "HKD", "SGD", "THB", "INR", "AED", "TRY", "PLN", "CZK", "SEK", "NOK", "DKK", "MXN", "BRL", "NZD",
@@ -249,12 +251,66 @@ function fromB64Url(s: string): string {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
+function bytesToB64Url(bytes: Uint8Array): string {
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64UrlToBytes(s: string): Uint8Array {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/**
+ * Compact link format: a small array (no repeated key names, people by index), deflated, base64url, prefixed "z".
+ * Old links (plain base64 JSON, starting "e") still decode.
+ */
 export function encodeBill(bill: Bill): string {
-  return toB64Url(JSON.stringify(bill));
+  const at = (n: string) => bill.people.indexOf(n);
+  const arr = [
+    2,
+    bill.title,
+    bill.currency,
+    bill.people,
+    at(bill.payer),
+    bill.items.map((i) => [i.name, i.cents, i.people.map(at).filter((x) => x >= 0)]),
+    bill.taxCents,
+    bill.tipCents,
+    bill.evenFees ? 1 : 0,
+    bill.handles,
+  ];
+  return "z" + bytesToB64Url(deflateSync(strToU8(JSON.stringify(arr)), { level: 9 }));
 }
 
 export function decodeBill(data: string): Bill | null {
   try {
+    if (data.startsWith("z")) {
+      if (data.length > 8_000) return null;
+      const text = strFromU8(inflateSync(b64UrlToBytes(data.slice(1))));
+      if (text.length > 100_000) return null;
+      const a = JSON.parse(text) as unknown[];
+      const people = a[3] as string[];
+      return validateBill({
+        v: 1,
+        title: a[1],
+        currency: a[2],
+        people,
+        payer: people[a[4] as number],
+        items: (a[5] as [string, number, number[]][]).map((it, i) => ({
+          id: `i${i}`,
+          name: it[0],
+          cents: it[1],
+          people: it[2].map((x) => people[x]).filter(Boolean),
+        })),
+        taxCents: a[6],
+        tipCents: a[7],
+        evenFees: a[8] === 1,
+        handles: a[9],
+      });
+    }
     if (data.length > 20_000) return null;
     return validateBill(JSON.parse(fromB64Url(data)));
   } catch {
