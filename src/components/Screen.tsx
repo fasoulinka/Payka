@@ -14,6 +14,7 @@ export function Screen({
   title,
   kicker,
   sub,
+  hero,
   onBack,
   children,
 }: {
@@ -21,6 +22,7 @@ export function Screen({
   title: ReactNode;
   kicker?: string;
   sub?: string;
+  hero?: boolean;
   onBack?: () => void;
   children: ReactNode;
 }) {
@@ -41,7 +43,7 @@ export function Screen({
             )}
             {kicker && <span className="kicker">{kicker}</span>}
           </div>
-          <h1 className="title">{title}</h1>
+          <h1 className={`title${hero ? " hero" : ""}`}>{title}</h1>
           {sub && <p className="sub">{sub}</p>}
         </header>
         <section className="sheet">{children}</section>

@@ -5,7 +5,7 @@ const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY || "";
 const SESSION = "oioi.session";
 
-export type Session = { access_token: string; refresh_token: string; expires_at: number; user: { id: string; email: string } };
+export type Session = { access_token: string; refresh_token: string; expires_at: number; user: { id: string; email: string; name?: string } };
 
 export const authEnabled = () => !!URL_ && !!KEY;
 export const getSession = (): Session | null => load<Session | null>(SESSION, null);
@@ -28,9 +28,9 @@ function toSession(j: { access_token: string; refresh_token: string; expires_in?
   };
 }
 
-export async function sendLink(email: string): Promise<void> {
+export async function sendLink(email: string, name?: string): Promise<void> {
   const redirect = encodeURIComponent(window.location.origin);
-  const res = await fetch(`${URL_}/auth/v1/otp?redirect_to=${redirect}`, { method: "POST", headers: H, body: JSON.stringify({ email, create_user: true }) });
+  const res = await fetch(`${URL_}/auth/v1/otp?redirect_to=${redirect}`, { method: "POST", headers: H, body: JSON.stringify({ email, create_user: true, data: name ? { name } : undefined }) });
   if (!res.ok) throw new Error(res.status === 429 ? "rate" : "send");
 }
 
@@ -44,12 +44,12 @@ export async function sessionFromUrl(): Promise<Session | null> {
   try {
     const res = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: `Bearer ${access}` } });
     if (!res.ok) return null;
-    const u = (await res.json()) as { id: string; email?: string };
+    const u = (await res.json()) as { id: string; email?: string; user_metadata?: { name?: string } };
     const s: Session = {
       access_token: access,
       refresh_token: refresh,
       expires_at: Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600),
-      user: { id: u.id, email: u.email ?? "" },
+      user: { id: u.id, email: u.email ?? "", name: u.user_metadata?.name },
     };
     save(SESSION, s);
     return s;

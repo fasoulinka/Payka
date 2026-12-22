@@ -51,6 +51,8 @@ function prettyDate(iso: string) {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+const VOICE_FOR: Record<UiLang, string> = { en: "en-US", es: "es-ES", pt: "pt-BR", fr: "fr-FR", de: "de-DE", ru: "ru-RU", kk: "kk-KZ", tr: "tr-TR", hi: "hi-IN", zh: "zh-CN", ja: "ja-JP", ko: "ko-KR", id: "id-ID" };
+
 const LANGS = [
   { code: "en-US", label: "English (US)" },
   { code: "en-GB", label: "English (UK)" },
@@ -176,7 +178,8 @@ export function Flow() {
         LANGS.find((l) => l.code.toLowerCase() === nav)?.code ||
         LANGS.find((l) => l.code.toLowerCase().split("-")[0] === nav.split("-")[0])?.code ||
         "en-US";
-      setLang(load("oioi.lang", guess));
+      const savedUi = load<string | null>("oioi.ui", null) as UiLang | null;
+      setLang(load("oioi.lang", savedUi && VOICE_FOR[savedUi] ? VOICE_FOR[savedUi] : guess));
     }
     setRemoved(load<string[]>("oioi.removed", []));
     setAcct(getSession());
@@ -184,6 +187,7 @@ export function Flow() {
       sessionFromUrl().then((sess) => {
         if (sess) {
           setAcct(sess);
+          if (sess.user.name) setMe((m) => m || sess.user.name || "");
           setToast(t("Signed in. Your bills will follow you."));
         }
       });
@@ -606,7 +610,9 @@ export function Flow() {
 
   async function sendTo(hash: string, title: string, payer: string, currency: string, name: string, cents: number, collect?: Bill["collect"]) {
     const url = `${window.location.origin}${hash.startsWith("live-") ? `/l/${hash.slice(5)}` : `/b/${hash}`}?for=${encodeURIComponent(name)}`;
-    const text = cents > 0 ? `Hey ${name}! Your share for ${title || "our bill"} is ${collect ? formatMoney(convertCents(cents, collect.rate), collect.currency) : formatMoney(cents, currency)}. Tap to pay ${payer}:` : `Hey ${name}! Tap what you had on ${title || "our bill"} and pay ${payer}:`;
+    const amt = collect ? formatMoney(convertCents(cents, collect.rate), collect.currency) : formatMoney(cents, currency);
+    const ttl = title || t("our bill");
+    const text = cents > 0 ? t("Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:", { name, title: ttl, amt, payer }) : t("Hey {name}! Tap what you had on {title} and pay {payer}:", { name, title: ttl, payer });
     if (typeof navigator !== "undefined" && "share" in navigator) {
       try {
         await navigator.share({ text, url });
@@ -652,7 +658,7 @@ export function Flow() {
 
   if (step === "home") {
     return (
-      <Screen key={step} tone="lime" title={<>{t("Split bills")}<br />{t("by talking.")}</>} sub={t(TAGLINE)}>
+      <Screen key={step} tone="lime" hero title={<>{t("Split bills")}<br />{t("by talking.")}</>} sub={t(TAGLINE)}>
         {toast && <p className="toast"><Icon name="check" /> {toast}</p>}
         <MascotFrame mood="happy" tone="blue" />
         <button className="btn big" onClick={() => setStep("camera")}>
@@ -667,7 +673,14 @@ export function Flow() {
         {error && <p className="err">{error}</p>}
         <label className="langpick">
           <span>{t("Language")}</span>
-          <select value={ui.lang} onChange={(e) => ui.setLang(e.target.value as UiLang)} aria-label={t("Language")}>
+          <select value={ui.lang} onChange={(e) => {
+              const l = e.target.value as UiLang;
+              ui.setLang(l);
+              wantRef.current = false;
+              recRef.current?.stop();
+              setListening(false);
+              setLang(VOICE_FOR[l]);
+            }} aria-label={t("Language")}>
             {UI_LANGS.map((l) => (
               <option key={l.code} value={l.code}>{l.label}</option>
             ))}
@@ -822,6 +835,8 @@ export function Flow() {
       <Account
         session={acct}
         syncing={syncing}
+        name={me}
+        onName={setMe}
         onBack={() => setStep("home")}
         onSignOut={() => {
           signOut();

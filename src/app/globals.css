@@ -266,3 +266,8 @@ html[lang="ja"] body{font-family:Inter,system-ui,"Hiragino Sans","Noto Sans JP",
 html[lang="ko"] body{font-family:Inter,system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
 html[lang="zh"] body{font-family:Inter,system-ui,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
 html[lang="hi"] .title,html[lang="ja"] .title,html[lang="ko"] .title,html[lang="zh"] .title,html[lang="kk"] .title,html[lang="ru"] .title{letter-spacing:0}
+
+/* top-left logo: no frame, bigger hero title on phones */
+.brand .cat.mini{border:0;background:none;border-radius:0;padding:0;width:34px}
+.title.hero{font-size:clamp(46px,14.5vw,62px);line-height:1;letter-spacing:-0.04em;font-weight:800;margin:12px 0 8px}
+html[lang="hi"] .title.hero,html[lang="ja"] .title.hero,html[lang="ko"] .title.hero,html[lang="zh"] .title.hero,html[lang="kk"] .title.hero,html[lang="ru"] .title.hero{letter-spacing:-0.01em;font-size:clamp(40px,12.5vw,54px)}

@@ -19,7 +19,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
   const totals = useMemo(() => computeTotals(bill), [bill]);
   const money = (c: number) => formatMoney(c, bill.currency);
   const cmoney = (c: number) => (bill.collect ? formatMoney(convertCents(c, bill.collect.rate), bill.collect.currency) : money(c));
-  const label = bill.title || "our bill";
+  const label = bill.title || t("our bill");
   const iamKey = `oioi.iam.${hash}`;
   const paidKey = `oioi.paid.${hash}`;
 
@@ -52,7 +52,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
     }
   }
   async function nudge(name: string, cents: number) {
-    const text = `Hey ${name}! Your share for ${label} is ${cmoney(cents)} Tap to pay: ${window.location.href}`;
+    const text = `${t("Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:", { name, title: label, amt: cmoney(cents), payer: bill.payer })} ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(name);

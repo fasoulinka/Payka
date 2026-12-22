@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Icon } from "./Icon";
 import { sendLink, type Session } from "@/lib/auth";
 
-export function Account({ session, syncing, onBack, onSignOut }: { session: Session | null; syncing: boolean; onBack: () => void; onSignOut: () => void }) {
+export function Account({ session, syncing, name, onName, onBack, onSignOut }: { session: Session | null; syncing: boolean; name: string; onName: (n: string) => void; onBack: () => void; onSignOut: () => void }) {
   const t = useT();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -18,7 +18,8 @@ export function Account({ session, syncing, onBack, onSignOut }: { session: Sess
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr(t("That email doesn't look right."));
     setBusy(true);
     try {
-      await sendLink(email.trim());
+      onName(name.trim());
+      await sendLink(email.trim(), name.trim());
       setSent(true);
     } catch (e) {
       setErr(e instanceof Error && e.message === "rate" ? t("Too many tries. Wait a minute and try again.") : t("Couldn't send the code. Check the email and try again."));
@@ -48,6 +49,10 @@ export function Account({ session, syncing, onBack, onSignOut }: { session: Sess
       <p className="fine left">{t("Totally optional. You never need an account to split a bill, and your friends never do either.")}</p>
       {!sent ? (
         <>
+          <label className="field">
+            <span>{t("Your name")}</span>
+            <input value={name} onChange={(e) => onName(e.target.value)} autoComplete="given-name" maxLength={40} placeholder={t("Your name")} />
+          </label>
           <label className="field">
             <span>{t("Your email")}</span>
             <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" />
