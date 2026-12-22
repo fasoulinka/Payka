@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
+
 import { useEffect, useMemo, useState } from "react";
 import { MascotFrame } from "./Cat";
 import { Screen } from "./Screen";
@@ -9,6 +11,7 @@ import { load, save } from "@/lib/client";
 import { allocate, computeTotals, convertCents, formatMoney, participants, paymentLinks, type Bill } from "@/lib/split";
 
 export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill; hash: string; who?: string; onBack?: () => void; onPaid?: (name: string, paid: boolean) => void; note?: string }) {
+  const t = useT();
   const [ready, setReady] = useState(false);
   const [iam, setIam] = useState<string | null>(null);
   const [paid, setPaid] = useState<Record<string, boolean>>({});
@@ -73,7 +76,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
 
   if (!ready) {
     return (
-      <Screen tone="blue" title="One sec…">
+      <Screen tone="blue" title={t("One sec…")}>
         <div className="center">
           <MascotFrame mood="sleepy" tone="peach" />
         </div>
@@ -84,7 +87,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
   /* ------------------------- who are you? ------------------------------ */
   if (!iam) {
     return (
-      <Screen tone="blue" title={<>{bill.payer} paid.<br />Which one are you?</>} kicker={label}>
+      <Screen tone="blue" title={<>{t("{name} paid.", { name: bill.payer })}<br />{t("Which one are you?")}</>} kicker={label}>
         <MascotFrame mood="thinking" tone="peach" />
         <div className="chips">
           {bill.people.map((p) => (
@@ -93,7 +96,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
             </button>
           ))}
         </div>
-        <p className="fine">Total {money(totals.grandTotal)} · {APP_NAME} · no account needed</p>
+        <p className="fine">{t("Total")} {money(totals.grandTotal)} · {APP_NAME} · {t("no account needed")}</p>
       </Screen>
     );
   }
@@ -102,11 +105,11 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
   const payButton = (l: ReturnType<typeof paymentLinks>[number], primary: boolean) =>
     l.href ? (
       <a key={l.id} className={`btn ${primary ? "big" : "ghost"}`} href={l.href} target="_blank" rel="noopener noreferrer">
-        Pay with {l.label}
+        {t("Pay with {app}", { app: l.label })}
       </a>
     ) : (
       <button key={l.id} className={`btn ${primary ? "big" : "ghost"}`} onClick={() => copyText(l.id, l.copy || "")}>
-        {copied === l.id ? "Copied" : `${l.label}: copy ${l.id === "zelle" ? "email / phone" : "details"}`}
+        {copied === l.id ? t("Copied") : t("{app}: copy {what}", { app: l.label, what: l.id === "zelle" ? t("email / phone") : t("details") })}
         <small className="sub">{l.copy}</small>
       </button>
     );
@@ -114,10 +117,10 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
   /* ------------------------- the person who paid ----------------------- */
   if (iam === bill.payer) {
     return (
-      <Screen tone="lav" title={<>You paid.<br />Here's who owes you.</>} kicker={label} onBack={onBack ?? (() => setIam(null))}>
+      <Screen tone="lav" title={<>{t("You paid.")}<br />{t("Here's who owes you.")}</>} kicker={label} onBack={onBack ?? (() => setIam(null))}>
         <MascotFrame mood="money" tone="lime" />
         <div className="card">
-          {totals.settlements.length === 0 && <p className="fine">Nobody owes anything.</p>}
+          {totals.settlements.length === 0 && <p className="fine">{t("Nobody owes anything.")}</p>}
           {totals.settlements.map((s) => (
             <div key={s.from} className="row" style={{ justifyContent: "space-between" }}>
               <div>
@@ -125,12 +128,12 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
                 <div>{cmoney(s.cents)}</div>
               </div>
               <button className="btn ghost small" onClick={() => nudge(s.from, s.cents)}>
-                {copied === s.from ? "Copied" : "Copy nudge"}
+                {copied === s.from ? t("Copied") : t("Copy nudge")}
               </button>
             </div>
           ))}
         </div>
-        <p className="fine">“Copy nudge” writes a friendly reminder you can paste into your chat.</p>
+        <p className="fine">{t("“Copy nudge” writes a friendly reminder you can paste into your chat.")}</p>
         <Breakdown bill={bill} totals={totals} money={money} />
       </Screen>
     );
@@ -143,39 +146,39 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
   return (
     <Screen
       tone={isPaid ? "lime" : "peach"}
-      title={isPaid ? <>All square!</> : <>Hey {iam}!</>}
+      title={isPaid ? <>{t("All square!")}</> : <>{t("Hey {name}!", { name: iam })}</>}
       kicker={label}
       onBack={onBack ?? (() => setIam(null))}
     >
       <MascotFrame mood={isPaid ? "happy" : "money"} tone={isPaid ? "lime" : "blue"} />
       <div className="amountcard">
-        <div className="who">You owe {bill.payer}</div>
+        <div className="who">{t("You owe {name}", { name: bill.payer })}</div>
         <div className="amt">{cmoney(mine.total)}</div>
         {bill.collect && <div className="fine">{money(mine.total)} at 1 {bill.currency} = {bill.collect.rate} {bill.collect.currency}</div>}
       </div>
 
       {mine.total > 0 && !isPaid && (
         <div className="paybtns">
-          {links.length === 0 && <p className="note">{bill.payer} hasn't added a way to pay yet. Ask them how they'd like to be paid.</p>}
+          {links.length === 0 && <p className="note">{t("{name} hasn't added a way to pay yet. Ask them how they'd like to be paid.", { name: bill.payer })}</p>}
           {links.slice(0, 1).map((l) => payButton(l, true))}
           {links.length > 1 && (
             <details className="more">
-              <summary>Other ways to pay</summary>
+              <summary>{t("Other ways to pay")}</summary>
               <div className="paybtns">{links.slice(1).map((l) => payButton(l, false))}</div>
             </details>
           )}
-          {links.some((l) => !l.hasAmount) && <p className="fine">Some apps can't take the amount from a link, so send exactly {cmoney(mine.total)}.</p>}
+          {links.some((l) => !l.hasAmount) && <p className="fine">{t("Some apps can't take the amount from a link, so send exactly {amt}.", { amt: cmoney(mine.total) })}</p>}
         </div>
       )}
       {mine.total > 0 && (
         <button className={`btn ${isPaid ? "ghost" : "done"}`} onClick={() => togglePaid(iam)}>
-          {isPaid ? "Undo: not paid yet" : <><Icon name="check" /> I paid</>}
+          {isPaid ? t("Undo: not paid yet") : <><Icon name="check" />{t("I paid")}</>}
         </button>
       )}
-      {mine.total === 0 && <p className="lead">You don't owe anything.</p>}
+      {mine.total === 0 && <p className="lead">{t("You don't owe anything.")}</p>}
 
       <div className="card lines">
-        <h2>Your share</h2>
+        <h2>{t("Your share")}</h2>
         {mylines.map((l, i) => (
           <div key={i} className="trow">
             <span>{l.name}</span>
@@ -184,31 +187,32 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
         ))}
         {mine.tax > 0 && (
           <div className="trow">
-            <span>Tax</span>
+            <span>{t("Tax")}</span>
             <span>{money(mine.tax)}</span>
           </div>
         )}
         {mine.tip > 0 && (
           <div className="trow">
-            <span>Tip</span>
+            <span>{t("Tip")}</span>
             <span>{money(mine.tip)}</span>
           </div>
         )}
         <div className="trow sum">
-          <span>Total</span>
+          <span>{t("Total")}</span>
           <span>{money(mine.total)}</span>
         </div>
       </div>
       {note && <p className="fine">{note}</p>}
-      <p className="fine">“Paid” is only remembered on this phone. {APP_NAME} never moves money; the buttons open your own payment app.</p>
+      <p className="fine">{t("“Paid” is only remembered on this phone. Oioi never moves money; the buttons open your own payment app.")}</p>
     </Screen>
   );
 }
 
 function Breakdown({ bill, totals, money }: { bill: Bill; totals: ReturnType<typeof computeTotals>; money: (c: number) => string }) {
+  const t = useT();
   return (
     <div className="card lines">
-      <h2>The whole bill</h2>
+      <h2>{t("The whole bill")}</h2>
       {bill.items.map((it) => (
         <div key={it.id} className="trow">
           <span>
@@ -219,18 +223,18 @@ function Breakdown({ bill, totals, money }: { bill: Bill; totals: ReturnType<typ
       ))}
       {bill.taxCents > 0 && (
         <div className="trow">
-          <span>Tax</span>
+          <span>{t("Tax")}</span>
           <span>{money(bill.taxCents)}</span>
         </div>
       )}
       {bill.tipCents > 0 && (
         <div className="trow">
-          <span>Tip</span>
+          <span>{t("Tip")}</span>
           <span>{money(bill.tipCents)}</span>
         </div>
       )}
       <div className="trow sum">
-        <span>Total</span>
+        <span>{t("Total")}</span>
         <span>{money(totals.grandTotal)}</span>
       </div>
     </div>

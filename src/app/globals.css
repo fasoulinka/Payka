@@ -259,3 +259,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); outline: n
 .why{list-style:none;margin:0;padding:0;display:grid;gap:12px;text-align:left}
 .why li{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;font-size:15px;line-height:1.35}
 .why .ic{width:18px;height:18px;margin-top:2px;color:#d9709a}
+.langpick{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:rgba(26,18,22,.6)}
+.langpick select{width:auto;padding:6px 10px;border-radius:999px;font-size:13px}
+html[lang="hi"] body{font-family:Inter,system-ui,"Noto Sans Devanagari","Kohinoor Devanagari",sans-serif}
+html[lang="ja"] body{font-family:Inter,system-ui,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}
+html[lang="ko"] body{font-family:Inter,system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+html[lang="zh"] body{font-family:Inter,system-ui,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+html[lang="hi"] .title,html[lang="ja"] .title,html[lang="ko"] .title,html[lang="zh"] .title,html[lang="kk"] .title,html[lang="ru"] .title{letter-spacing:0}

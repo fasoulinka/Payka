@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
+
 import { useEffect, useRef, useState } from "react";
 import { Cat } from "./Cat";
 import { Icon } from "./Icon";
@@ -14,6 +16,7 @@ export function CameraView({
   onClose: () => void;
   onFile: (file: File | undefined) => void;
 }) {
+  const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<"starting" | "live" | "error">("starting");
   const [flash, setFlash] = useState(false);
@@ -65,7 +68,7 @@ export function CameraView({
       <video ref={video} className="camvideo" playsInline muted autoPlay />
       {flash && <div className="camflash" />}
       <div className="camtop">
-        <button className="camicon" onClick={onClose} aria-label="Close camera">
+        <button className="camicon" onClick={onClose} aria-label={t("Close camera")}>
           <Icon name="x" />
         </button>
         <div className={`camcat ${state === "live" ? "awake" : ""}`}>
@@ -76,22 +79,22 @@ export function CameraView({
       {state === "live" && <div className="camguide" aria-hidden="true" />}
       {state === "error" && (
         <div className="camerr">
-          <p>I can't open the camera here. You can still take a photo with your phone's camera app.</p>
+          <p>{t("I can't open the camera here. You can still take a photo with your phone's camera app.")}</p>
           <label className="btn big">
-            <Icon name="camera" /> Take a photo
+            <Icon name="camera" /> {t("Take a photo")}
             <input className="hidden" type="file" accept="image/*" capture="environment" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
         </div>
       )}
       <div className="cambar">
-        <label className="camicon" aria-label="Choose from gallery">
+        <label className="camicon" aria-label={t("Choose from gallery")}>
           <Icon name="image" />
           <input className="hidden" type="file" accept="image/*" onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
-        <button className="shutter" onClick={shoot} disabled={state !== "live"} aria-label="Take photo" />
+        <button className="shutter" onClick={shoot} disabled={state !== "live"} aria-label={t("Take photo")} />
         <span className="camicon ghosty" />
       </div>
-      <p className="camhint">{state === "live" ? "Fit the whole receipt in the frame" : state === "starting" ? "Waking the cat…" : ""}</p>
+      <p className="camhint">{state === "live" ? t("Fit the whole receipt in the frame") : state === "starting" ? t("Waking the cat…") : ""}</p>
     </div>
   );
 }

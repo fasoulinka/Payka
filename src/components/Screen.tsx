@@ -1,5 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { Cat } from "./Cat";
+import { useT } from "@/lib/i18n";
 import { Icon } from "./Icon";
 import { APP_NAME } from "@/lib/config";
 
@@ -21,13 +24,14 @@ export function Screen({
   onBack?: () => void;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className={`bg tone-${tone}`}>
       <main className="screen">
         <header className="top">
           <div className="brandrow">
             {onBack ? (
-              <button className="back" onClick={onBack} aria-label="Back">
+              <button className="back" onClick={onBack} aria-label={t("Back")}>
                 <Icon name="back" />
               </button>
             ) : (

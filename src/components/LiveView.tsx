@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cat, MascotFrame } from "./Cat";
 import { Screen } from "./Screen";
@@ -10,6 +12,7 @@ import { effective, getLive, saveClaims, savePaid, type LiveState } from "@/lib/
 import { allocate, computeTotals, convertCents, formatMoney } from "@/lib/split";
 
 export function LiveView({ id, who }: { id: string; who?: string }) {
+  const t = useT();
   const [state, setState] = useState<LiveState | null>(null);
   const [missing, setMissing] = useState(false);
   const [me, setMe] = useState<string | null>(null);
@@ -52,16 +55,16 @@ export function LiveView({ id, who }: { id: string; who?: string }) {
 
   if (missing) {
     return (
-      <Screen tone="coral" title="Hmm, that link is broken.">
+      <Screen tone="coral" title={t("Hmm, that link is broken.")}>
         <MascotFrame mood="sad" />
-        <p className="lead">Ask whoever sent it to share it again.</p>
-        <a className="btn" href="/">Split a new bill</a>
+        <p className="lead">{t("Ask whoever sent it to share it again.")}</p>
+        <a className="btn" href="/">{t("Split a new bill")}</a>
       </Screen>
     );
   }
   if (!state || !eff) {
     return (
-      <Screen tone="peach" title="One sec…">
+      <Screen tone="peach" title={t("One sec…")}>
         <div className="center"><MascotFrame mood="sleepy" /></div>
       </Screen>
     );
@@ -72,7 +75,7 @@ export function LiveView({ id, who }: { id: string; who?: string }) {
 
   if (!me) {
     return (
-      <Screen tone="peach" title={<>{bill.payer} paid.<br />Which one are you?</>} kicker={bill.title}>
+      <Screen tone="peach" title={<>{t("{name} paid.", { name: bill.payer })}<br />{t("Which one are you?")}</>} kicker={bill.title}>
         <div className="chips">
           {bill.people.map((p) => (
             <button key={p} className="chip big" onClick={() => { setMe(p); save(meKey, p); }}>{p}</button>
@@ -90,7 +93,7 @@ export function LiveView({ id, who }: { id: string; who?: string }) {
         who={me}
         onBack={() => setPaying(false)}
         onPaid={(name, paid) => { savePaid(id, name, paid).catch(() => {}); }}
-        note="Shared items get cheaper if more people pick them, so this can change a little."
+        note={t("Shared items get cheaper if more people pick them, so this can change a little.")}
       />
     );
   }
@@ -109,8 +112,8 @@ export function LiveView({ id, who }: { id: string; who?: string }) {
   const myTotal = computeTotals(eff.bill).perPerson[me]?.total ?? 0;
   const picked = new Set(mine || []);
   return (
-    <Screen tone="peach" title="What did you have?" kicker={`${bill.payer} paid${bill.title ? ` · ${bill.title}` : ""}`}>
-      <p className="lead">Tap your items. Shared ones split between everyone who taps them.</p>
+    <Screen tone="peach" title={t("What did you have?")} kicker={`${t("{name} paid", { name: bill.payer })}${bill.title ? ` · ${bill.title}` : ""}`}>
+      <p className="lead">{t("Tap your items. Shared ones split between everyone who taps them.")}</p>
       <div className="card flat">
         {bill.items.map((it, i) => {
           const others = eff.claimedBy[i].filter((p) => p !== me);
@@ -120,7 +123,7 @@ export function LiveView({ id, who }: { id: string; who?: string }) {
               <span className="tick">{picked.has(i) && <Icon name="check" />}</span>
               <span className="pname">
                 {it.name}
-                {others.length > 0 && <small> · also {others.join(", ")}</small>}
+                {others.length > 0 && <small> · {t("also {names}", { names: others.join(", ") })}</small>}
               </span>
               <span>{money(picked.has(i) && n > 1 ? allocate(it.cents, Array(n).fill(1))[0] : it.cents)}</span>
             </button>
@@ -130,14 +133,14 @@ export function LiveView({ id, who }: { id: string; who?: string }) {
       <div className="pickbar">
         <div className="pickcat"><Cat mood={myTotal > 0 ? "money" : "sleepy"} /></div>
         <div>
-          <div className="fine left">Your share so far, with tax and tip</div>
+          <div className="fine left">{t("Your share so far, with tax and tip")}</div>
           <strong>{money(myTotal)}</strong>
         </div>
       </div>
       <button className="btn big stick" disabled={myTotal === 0} onClick={() => setPaying(true)}>
-        {me === bill.payer ? "See who owes me" : "Show me how to pay"} <Icon name="arrow" />
+        {me === bill.payer ? t("See who owes me") : t("Show me how to pay")} <Icon name="arrow" />
       </button>
-      {eff.unclaimed.length > 0 && <p className="fine">Not picked yet: {eff.unclaimed.map((u) => u.name).join(", ")}.</p>}
+      {eff.unclaimed.length > 0 && <p className="fine">{t("Not picked yet: {names}.", { names: eff.unclaimed.map((u) => u.name).join(", ") })}</p>}
     </Screen>
   );
 }

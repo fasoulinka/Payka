@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
+
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { effective, getLive, savePaid, type LiveState } from "@/lib/live";
@@ -8,6 +10,7 @@ import { computeTotals, convertCents, formatMoney } from "@/lib/split";
 type E = { title: string; date: string; payer: string; currency: string; live: { id: string; secret: string } };
 
 export function LiveBillCard({ e, dateText, onRemind, onRemove, remindedKey }: { e: E; dateText: string; onRemind: (name: string, cents: number) => void; onRemove: () => void; remindedKey: string }) {
+  const t = useT();
   const [s, setS] = useState<LiveState | null>(null);
   const load = useCallback(async () => {
     try {
@@ -44,34 +47,34 @@ export function LiveBillCard({ e, dateText, onRemind, onRemove, remindedKey }: {
       <div className="billhead">
         <div>
           <div className="billtitle">{e.title}</div>
-          <div className="fine left">{dateText} · {e.payer} paid · friends pick items</div>
+          <div className="fine left">{dateText} · {t("{name} paid", { name: e.payer })} · {t("friends pick items")}</div>
         </div>
-        <span className={`status ${open > 0 || waiting.length ? "open" : "done"}`}>{!s ? "…" : open > 0 ? `${money(open)} open` : waiting.length ? "Waiting" : "All settled"}</span>
+        <span className={`status ${open > 0 || waiting.length ? "open" : "done"}`}>{!s ? "…" : open > 0 ? t("{amt} open", { amt: money(open) }) : waiting.length ? t("Waiting") : t("All settled")}</span>
       </div>
       {rows.map((r) => (
         <div key={r.name} className="billrow">
           <div className="who2">
             <strong>{r.name}</strong>
-            <span className="fine left">{money(r.cents)}{r.st === "said" ? " · says paid" : ""}</span>
+            <span className="fine left">{money(r.cents)}{r.st === "said" ? ` · ${t("says paid")}` : ""}</span>
           </div>
           <button className="pill" disabled={r.st === "confirmed"} onClick={() => onRemind(r.name, r.cents)}>
-            <Icon name="bell" /> {remindedKey === r.name ? "Copied" : "Remind"}
+            <Icon name="bell" /> {remindedKey === r.name ? t("Copied") : t("Remind")}
           </button>
           <button className={`pill ${r.st === "confirmed" ? "on" : ""}`} onClick={() => toggle(r.name, r.st !== "confirmed")}>
-            <Icon name="check" /> Paid
+            <Icon name="check" /> {t("Paid")}
           </button>
         </div>
       ))}
-      {waiting.length > 0 && <p className="fine left">Haven't picked yet: {waiting.join(", ")}.</p>}
-      {eff && eff.unclaimed.length > 0 && <p className="fine left">Nobody has picked: {eff.unclaimed.map((u) => u.name).join(", ")}.</p>}
+      {waiting.length > 0 && <p className="fine left">{t("Haven't picked yet: {names}.", { names: waiting.join(", ") })}</p>}
+      {eff && eff.unclaimed.length > 0 && <p className="fine left">{t("Nobody has picked: {names}.", { names: eff.unclaimed.map((u) => u.name).join(", ") })}</p>}
       <div className="billfoot">
         <button className="pill wide" onClick={() => onRemind("", 0)}>
-          <Icon name="copy" /> Copy link
+          <Icon name="copy" /> {t("Copy link")}
         </button>
         <button className="pill wide" onClick={load}>
-          <Icon name="arrow" /> Refresh
+          <Icon name="arrow" /> {t("Refresh")}
         </button>
-        <button className="pill sq" onClick={onRemove} aria-label="Remove this bill">
+        <button className="pill sq" onClick={onRemove} aria-label={t("Remove this bill")}>
           <Icon name="trash" />
         </button>
       </div>

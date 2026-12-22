@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { UI_LANGS, useLang, useT, type UiLang } from "@/lib/i18n";
 import { Cat, MascotFrame } from "./Cat";
 import { CameraView } from "./Camera";
 import { Icon } from "./Icon";
@@ -116,6 +117,8 @@ const LANGS = [
 ];
 
 export function Flow() {
+  const t = useT();
+  const ui = useLang();
   const [ready, setReady] = useState(false);
   const [step, setStep] = useState<Step>("home");
   const [photo, setPhoto] = useState<string | null>(null);
@@ -248,7 +251,7 @@ export function Flow() {
       setPhoto(await fileToResizedDataUrl(file));
       setStep("talk");
     } catch {
-      setError("I couldn't open that photo. Try taking it again.");
+      setError(t("I couldn't open that photo. Try taking it again."));
     }
   }
 
@@ -290,13 +293,13 @@ export function Flow() {
         const code = e?.error;
         if (code === "not-allowed" || code === "service-not-allowed") {
           wantRef.current = false;
-          setMicMsg("Microphone is blocked. Allow it in your browser settings, or use the keyboard mic to dictate.");
+          setMicMsg(t("Microphone is blocked. Allow it in your browser settings, or use the keyboard mic to dictate."));
         } else if (code === "audio-capture") {
           wantRef.current = false;
-          setMicMsg("I can't find a microphone.");
+          setMicMsg(t("I can't find a microphone."));
         } else if (code === "language-not-supported") {
           wantRef.current = false;
-          setMicMsg("This browser can't hear that language. Try English, or type it.");
+          setMicMsg(t("This browser can't hear that language. Try English, or type it."));
         }
         // "no-speech" and "network" blips: onend restarts below
       };
@@ -336,11 +339,11 @@ export function Flow() {
   async function split() {
     const name = cleanName(me);
     if (!name) {
-      setError("Tell me your name first so I know who “I” is.");
+      setError(t("Tell me your name first so I know who “I” is."));
       return;
     }
     if (!photo && !transcript.trim()) {
-      setError("Snap a receipt or tell me what everyone had.");
+      setError(t("Snap a receipt or tell me what everyone had."));
       return;
     }
     wantRef.current = false;
@@ -370,11 +373,11 @@ export function Flow() {
         try {
           res = await send();
         } catch {
-          throw new Error("Couldn't reach the server. Check your connection and tap Split again. If it keeps happening, retake the photo.");
+          throw new Error(t("Couldn't reach the server. Check your connection and tap Split again. If it keeps happening, retake the photo."));
         }
       }
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.bill) throw new Error(data.error || "Something went wrong. Please try again.");
+      if (!res.ok || !data.bill) throw new Error(data.error || t("Something went wrong. Please try again."));
       const b: Bill = { ...data.bill, handles };
       // remember new people for next time
       const fresh = b.people.filter((p: string) => !sameName(p, name) && !friends.some((f) => sameName(f, p)));
@@ -384,7 +387,7 @@ export function Flow() {
       setBillDate(data.date || todayISO());
       setStep("review");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(e instanceof Error ? e.message : t("Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -416,7 +419,7 @@ export function Flow() {
         hash = `live-${id}`;
       } catch {
         setBusy(false);
-        setError("Couldn't make a pick-your-items link right now. Try again, or turn that option off.");
+        setError(t("Couldn't make a pick-your-items link right now. Try again, or turn that option off."));
         return;
       }
       setBusy(false);
@@ -534,9 +537,9 @@ export function Flow() {
       setBill(rest);
       return;
     }
-    setRateMsg("Getting today's rate…");
+    setRateMsg(t("Getting today's rate…"));
     const r = await fetchRate(bill.currency, home);
-    setRateMsg(r ? "Today's market rate. Edit it if your bank's is different." : "Couldn't get today's rate. Type the rate you'll use.");
+    setRateMsg(r ? t("Today's market rate. Edit it if your bank's is different.") : t("Couldn't get today's rate. Type the rate you'll use."));
     patchBill({ collect: { currency: home, rate: r ?? 1 } });
   }
   const patchBill = (p: Partial<Bill>) => setBill((b) => (b ? { ...b, ...p } : b));
@@ -641,26 +644,32 @@ export function Flow() {
 
   if (step === "home") {
     return (
-      <Screen key={step} tone="lime" title={<>Split bills<br />by talking.</>} sub={TAGLINE}>
+      <Screen key={step} tone="lime" title={<>{t("Split bills")}<br />{t("by talking.")}</>} sub={t(TAGLINE)}>
         {toast && <p className="toast"><Icon name="check" /> {toast}</p>}
         <MascotFrame mood="happy" tone="blue" />
         <button className="btn big" onClick={() => setStep("camera")}>
-          <Icon name="camera" /> Snap the receipt
-        </button>
+          <Icon name="camera" />{t("Snap the receipt")}</button>
         <button className="btn ghost" onClick={() => setStep("talk")}>
-          <Icon name="mic" /> No receipt? Just talk
-        </button>
+          <Icon name="mic" />{t("No receipt? Just talk")}</button>
         {history.length > 0 && (
           <button className="btn ghost" onClick={() => setStep("bills")}>
-            <Icon name="bills" /> My bills{openBills > 0 ? ` · ${openBills} open` : ""}
+            <Icon name="bills" /> {t("My bills")}{openBills > 0 ? ` · ${t("{n} open", { n: openBills })}` : ""}
           </button>
         )}
         {error && <p className="err">{error}</p>}
+        <label className="langpick">
+          <span>{t("Language")}</span>
+          <select value={ui.lang} onChange={(e) => ui.setLang(e.target.value as UiLang)} aria-label={t("Language")}>
+            {UI_LANGS.map((l) => (
+              <option key={l.code} value={l.code}>{l.label}</option>
+            ))}
+          </select>
+        </label>
         <p className="fine">
-          {acct ? `Signed in as ${acct.user.email}.` : "No account needed. Bills are saved on this phone."}{" "}
+          {acct ? t("Signed in as {email}.", { email: acct.user.email }) : t("No account needed. Bills are saved on this phone.")}{" "}
           {authEnabled() && (
             <button className="link inline" onClick={() => setStep("account")}>
-              {acct ? "Account" : "Keep them safe across phones"}
+              {acct ? t("Account") : t("Keep them safe across phones")}
             </button>
           )}
         </p>
@@ -670,31 +679,31 @@ export function Flow() {
 
   if (step === "talk") {
     return (
-      <Screen key={step} tone="blue" title={busy ? "Reading it…" : "Who had what?"} kicker="Step 2" onBack={busy ? undefined : () => setStep("home")}>
+      <Screen key={step} tone="blue" title={busy ? t("Reading it…") : t("Who had what?")} kicker={t("Step 2")} onBack={busy ? undefined : () => setStep("home")}>
         {busy ? (
           <div className="center">
             <MascotFrame mood="thinking" tone="peach" />
-            <p className="lead">{(photo ? ["Reading the receipt…", "Matching who had what…", "Doing the math…", "Almost there…"] : ["Listening to what you said…", "Matching who had what…", "Doing the math…", "Almost there…"])[Math.min(busyIdx, 3)]}</p>
+            <p className="lead">{(photo ? [t("Reading the receipt…"), t("Matching who had what…"), t("Doing the math…"), t("Almost there…")] : [t("Listening to what you said…"), t("Matching who had what…"), t("Doing the math…"), t("Almost there…")])[Math.min(busyIdx, 3)]}</p>
           </div>
         ) : (
           <>
             {photo && (
               <div className="photo">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo} alt="Your receipt" />
-                <button className="x" onClick={() => setPhoto(null)} aria-label="Remove photo">
+                <img src={photo} alt={t("Your receipt")} />
+                <button className="x" onClick={() => setPhoto(null)} aria-label={t("Remove photo")}>
                   ×
                 </button>
               </div>
             )}
 
             <label className="field">
-              <span>Tell me, like you'd tell a friend</span>
+              <span>{t("Tell me, like you'd tell a friend")}</span>
               <textarea
                 rows={4}
                 value={transcript}
                 onChange={(e) => { altsRef.current = []; setTranscript(e.target.value); }}
-                placeholder="Molly got the ice cream, I had the sushi, we split the fries…"
+                placeholder={t("Molly got the ice cream, I had the sushi, we split the fries…")}
               />
             </label>
 
@@ -703,12 +712,12 @@ export function Flow() {
             <div className="row">
               {micOk ? (
                 <button className={`btn ${listening ? "rec" : "ghost"}`} onClick={toggleMic}>
-                  {listening ? <><Icon name="stop" /> Listening… tap to stop</> : <><Icon name="mic" /> Talk instead</>}
+                  {listening ? <><Icon name="stop" />{t("Listening… tap to stop")}</> : <><Icon name="mic" />{t("Talk instead")}</>}
                 </button>
               ) : (
-                <p className="fine">Tip: use the mic on your keyboard to dictate.</p>
+                <p className="fine">{t("Tip: use the mic on your keyboard to dictate.")}</p>
               )}
-              <select value={lang} onChange={(e) => { wantRef.current = false; recRef.current?.stop(); setListening(false); setLang(e.target.value); }} aria-label="Voice language">
+              <select value={lang} onChange={(e) => { wantRef.current = false; recRef.current?.stop(); setListening(false); setLang(e.target.value); }} aria-label={t("Voice language")}>
                 {LANGS.map((l) => (
                   <option key={l.code} value={l.code}>
                     {l.label}
@@ -719,20 +728,18 @@ export function Flow() {
 
             {me && !editMe ? (
               <p className="fine left">
-                Hi {me}!{" "}
-                <button className="link inline" onClick={() => setEditMe(true)}>
-                  Not you?
-                </button>
+                {t("Hi {name}!", { name: me })}{" "}
+                <button className="link inline" onClick={() => setEditMe(true)}>{t("Not you?")}</button>
               </p>
             ) : (
               <label className="field">
-                <span>Your name</span>
-                <input value={me} onChange={(e) => setMe(e.target.value)} onBlur={() => me.trim() && setEditMe(false)} placeholder="Your name" maxLength={40} />
+                <span>{t("Your name")}</span>
+                <input value={me} onChange={(e) => setMe(e.target.value)} onBlur={() => me.trim() && setEditMe(false)} placeholder={t("Your name")} maxLength={40} />
               </label>
             )}
 
             <div className="field">
-              <span>Who's here?</span>
+              <span>{t("Who's here?")}</span>
               {pastGroups().length > 0 && (
                 <div className="chips">
                   {pastGroups().map((g) => (
@@ -757,7 +764,7 @@ export function Flow() {
                     </button>
                     <span className="bname">{f}</span>
                     {editPeople && (
-                      <button className="bx" onClick={() => removeContact(f)} aria-label={`Remove ${f}`}>
+                      <button className="bx" onClick={() => removeContact(f)} aria-label={t("Remove {name}", { name: f })}>
                         ×
                       </button>
                     )}
@@ -771,17 +778,17 @@ export function Flow() {
                     onChange={(e) => setNewFriend(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && addFriend()}
                     onBlur={addFriend}
-                    placeholder="add name"
+                    placeholder={t("add name")}
                     maxLength={40}
-                    aria-label="Add a person"
+                    aria-label={t("Add a person")}
                   />
                 </div>
               </div>
               <small>
-                Tap who's at this meal. I'll also pick up any names you say.{" "}
+                {t("Tap who's at this meal. I'll also pick up any names you say.")}{" "}
                 {friends.length > 0 && (
                   <button className="link inline" onClick={() => setEditPeople((v) => !v)}>
-                    {editPeople ? "Done" : "Edit contacts"}
+                    {editPeople ? t("Done") : t("Edit contacts")}
                   </button>
                 )}
               </small>
@@ -794,8 +801,7 @@ export function Flow() {
               </div>
             )}
 
-            <button className="btn big stick" onClick={split}>
-              Split it <Icon name="arrow" />
+            <button className="btn big stick" onClick={split}>{t("Split it")}<Icon name="arrow" />
             </button>
           </>
         )}
@@ -827,8 +833,8 @@ export function Flow() {
   if (step === "bills") {
     const money = (c: number, cur: string, col?: Bill["collect"]) => (col ? formatMoney(convertCents(c, col.rate), col.currency) : formatMoney(c, cur));
     return (
-      <Screen key={step} tone="peach" title="My bills" onBack={() => setStep("home")}>
-        {history.length === 0 && <p className="lead">Nothing yet. Split a bill and it will be saved here.</p>}
+      <Screen key={step} tone="peach" title={t("My bills")} onBack={() => setStep("home")}>
+        {history.length === 0 && <p className="lead">{t("Nothing yet. Split a bill and it will be saved here.")}</p>}
         {history.map((e) => {
           if (e.live)
             return (
@@ -857,10 +863,10 @@ export function Flow() {
                 <div>
                   <div className="billtitle">{e.title}</div>
                   <div className="fine left">
-                    {prettyDate(e.date)} · {e.payer} paid
+                    {prettyDate(e.date)} · {t("{name} paid", { name: e.payer })}
                   </div>
                 </div>
-                <span className={`status ${u.total > 0 ? "open" : "done"}`}>{u.total > 0 ? `${money(u.total, e.currency, e.collect)} open` : "All settled"}</span>
+                <span className={`status ${u.total > 0 ? "open" : "done"}`}>{u.total > 0 ? `${money(u.total, e.currency, e.collect)} open` : t("All settled")}</span>
               </div>
               {u.rows.map((r) => (
                 <div key={r.name} className="billrow">
@@ -873,17 +879,15 @@ export function Flow() {
                     disabled={r.paid}
                     onClick={() => sendTo(e.hash, e.title, e.payer, e.currency, r.name, r.cents, e.collect)}
                   >
-                    <Icon name="bell" /> {sentTo === `${e.hash}:${r.name}` ? "Copied" : "Remind"}
+                    <Icon name="bell" /> {sentTo === `${e.hash}:${r.name}` ? t("Copied") : t("Remind")}
                   </button>
                   <button className={`pill ${r.paid ? "on" : ""}`} onClick={() => togglePaidFor(e, r.name)}>
-                    <Icon name="check" /> Paid
-                  </button>
+                    <Icon name="check" />{t("Paid")}</button>
                 </div>
               ))}
               <div className="billfoot">
                 <button className="pill wide" onClick={() => editBill(e)}>
-                  <Icon name="pencil" /> Edit
-                </button>
+                  <Icon name="pencil" />{t("Edit")}</button>
                 <button
                   className="pill wide"
                   onClick={async () => {
@@ -896,16 +900,16 @@ export function Flow() {
                     }
                   }}
                 >
-                  <Icon name="copy" /> {copied ? "Copied" : "Copy link"}
+                  <Icon name="copy" /> {copied ? t("Copied") : t("Copy link")}
                 </button>
-                <button className="pill sq" onClick={() => removeEntry(e.hash)} aria-label="Remove this bill">
+                <button className="pill sq" onClick={() => removeEntry(e.hash)} aria-label={t("Remove this bill")}>
                   <Icon name="trash" />
                 </button>
               </div>
             </div>
           );
         })}
-        <p className="fine">Bills are saved on this phone. Mark people as paid when they pay you back.</p>
+        <p className="fine">{t("Bills are saved on this phone. Mark people as paid when they pay you back.")}</p>
       </Screen>
     );
   }
@@ -914,16 +918,16 @@ export function Flow() {
     const money = (c: number) => formatMoney(c, bill.currency);
     const unassigned = bill.items.filter((i) => i.people.length === 0).length;
     return (
-      <Screen key={step} tone="lav" title="Does this look right?" onBack={() => setStep(editingHash ? "bills" : "talk")}>
+      <Screen key={step} tone="lav" title={t("Does this look right?")} onBack={() => setStep(editingHash ? "bills" : "talk")}>
         <label className="field">
-          <span>What was it?</span>
-          <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder="Sushi night" maxLength={60} />
+          <span>{t("What was it?")}</span>
+          <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder={t("Sushi night")} maxLength={60} />
         </label>
 
         {unclear && <p className="note">{unclear}</p>}
         {unassigned > 0 && !unclear && (
           <p className="note">
-            {unassigned} item{unassigned > 1 ? "s" : ""} not assigned, so {unassigned > 1 ? "they're" : "it's"} shared by everyone. Tap names to change.
+            {unassigned > 1 ? t("{n} items aren't assigned, so they're shared by everyone. Tap names to change.", { n: unassigned }) : t("1 item isn't assigned, so it's shared by everyone. Tap names to change.")}
           </p>
         )}
 
@@ -935,10 +939,10 @@ export function Flow() {
                   className="iname"
                   value={it.name}
                   onChange={(e) => patchItem(it.id, { name: e.target.value.slice(0, 40) })}
-                  aria-label="Item name"
+                  aria-label={t("Item name")}
                 />
-                <MoneyInput cents={it.cents} onChange={(c) => patchItem(it.id, { cents: c })} label={`Price of ${it.name}`} />
-                <button className="x small" onClick={() => removeItem(it.id)} aria-label={`Remove ${it.name}`}>
+                <MoneyInput cents={it.cents} onChange={(c) => patchItem(it.id, { cents: c })} label={t("Price of {name}", { name: it.name })} />
+                <button className="x small" onClick={() => removeItem(it.id)} aria-label={t("Remove {name}", { name: it.name })}>
                   ×
                 </button>
               </div>
@@ -948,26 +952,26 @@ export function Flow() {
                     {p}
                   </button>
                 ))}
-                {it.people.length === 0 && <span className="hint">everyone</span>}
+                {it.people.length === 0 && <span className="hint">{t("everyone")}</span>}
               </div>
             </li>
           ))}
         </ul>
         <button className="btn ghost" onClick={addItem}>
-          + Add item
+          {t("+ Add item")}
         </button>
 
         <div className="grid2">
           <label className="field">
-            <span>Tax</span>
-            <MoneyInput cents={bill.taxCents} onChange={(c) => patchBill({ taxCents: Math.max(0, c) })} label="Tax" />
+            <span>{t("Tax")}</span>
+            <MoneyInput cents={bill.taxCents} onChange={(c) => patchBill({ taxCents: Math.max(0, c) })} label={t("Tax")} />
           </label>
           <label className="field">
-            <span>Tip</span>
-            <MoneyInput cents={bill.tipCents} onChange={(c) => patchBill({ tipCents: Math.max(0, c) })} label="Tip" />
+            <span>{t("Tip")}</span>
+            <MoneyInput cents={bill.tipCents} onChange={(c) => patchBill({ tipCents: Math.max(0, c) })} label={t("Tip")} />
           </label>
           <label className="field">
-            <span>Who paid?</span>
+            <span>{t("Who paid?")}</span>
             <select value={bill.payer} onChange={(e) => patchBill({ payer: e.target.value })}>
               {bill.people.map((p) => (
                 <option key={p}>{p}</option>
@@ -975,7 +979,7 @@ export function Flow() {
             </select>
           </label>
           <label className="field">
-            <span>Currency</span>
+            <span>{t("Currency")}</span>
             <select value={bill.currency} onChange={(e) => patchBill({ currency: e.target.value as Currency, collect: undefined })}>
               {CURRENCIES.map((c) => (
                 <option key={c}>{c}</option>
@@ -989,12 +993,12 @@ export function Flow() {
             <label className="switchrow">
               <input type="checkbox" checked={!!bill.collect} onChange={(e) => setCollect(e.target.checked)} />
               <span>
-                <strong>Collect in {home} instead</strong>
-                <small>Friends see the amount in {home}, converted from {bill.currency}.</small>
+                <strong>{t("Collect in {cur} instead", { cur: home })}</strong>
+                <small>{t("Friends see the amount in {to}, converted from {from}.", { to: home, from: bill.currency })}</small>
               </span>
             </label>
             <label className="field">
-              <span>My currency</span>
+              <span>{t("My currency")}</span>
               <select
                 value={home}
                 onChange={async (e) => {
@@ -1021,7 +1025,7 @@ export function Flow() {
                     const r = parseFloat(e.target.value.replace(",", "."));
                     if (Number.isFinite(r) && r > 0) patchBill({ collect: { currency: bill.collect!.currency, rate: r } });
                   }}
-                  aria-label="Exchange rate"
+                  aria-label={t("Exchange rate")}
                 />
                 <span>{bill.collect.currency}</span>
               </div>
@@ -1031,45 +1035,43 @@ export function Flow() {
         )}
 
         <div className="field">
-          <span>Someone missing?</span>
+          <span>{t("Someone missing?")}</span>
           <div className="row">
             <input
               value={newFriend}
               onChange={(e) => setNewFriend(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addPersonToBill()}
-              placeholder="Add a name"
+              placeholder={t("Add a name")}
               maxLength={40}
             />
-            <button className="btn ghost small" onClick={addPersonToBill}>
-              Add
-            </button>
+            <button className="btn ghost small" onClick={addPersonToBill}>{t("Add")}</button>
           </div>
         </div>
 
         <div className="totals card">
-          <h2>Everyone owes</h2>
+          <h2>{t("Everyone owes")}</h2>
           {bill.people.map((p) => (
             <div key={p} className="trow">
               <span>
                 {p}
-                {p === bill.payer && <em> paid</em>}
+                {p === bill.payer && <em> {t("paid")}</em>}
               </span>
               <strong>{money(totals.perPerson[p].total)}</strong>
             </div>
           ))}
           <div className="trow sum">
-            <span>Total (incl. tax &amp; tip)</span>
+            <span>{t("Total (incl. tax & tip)")}</span>
             <strong>{money(totals.grandTotal)}</strong>
           </div>
         </div>
 
         <div className="pay">
-          <p className="mini-title">How should friends pay {bill.payer}?</p>
+          <p className="mini-title">{t("How should friends pay {name}?", { name: bill.payer })}</p>
           <div className="chips">
             {HANDLE_KEYS.map((k) => (
               <button key={k} className={`chip ${handles[k] ? "on" : ""} ${payPick === k ? "pick" : ""}`} onClick={() => setPayPick(payPick === k ? null : k)}>
                 {handles[k] ? <Icon name="check" /> : null}
-                {{ venmo: "Venmo", paypal: "PayPal", cashapp: "Cash App", revolut: "Revolut", monzo: "Monzo", wise: "Wise", zelle: "Zelle", other: "Bank / other" }[k]}
+                {{ venmo: "Venmo", paypal: "PayPal", cashapp: "Cash App", revolut: "Revolut", monzo: "Monzo", wise: "Wise", zelle: "Zelle", other: t("Bank / other") }[k]}
               </button>
             ))}
           </div>
@@ -1085,30 +1087,30 @@ export function Flow() {
                   else delete h[payPick];
                   setHandles(h);
                 }}
-                placeholder={{ venmo: "Venmo username", paypal: "PayPal.me username", cashapp: "Cash App cashtag", revolut: "Revolut.me username", monzo: "Monzo.me username (GBP bills)", wise: "Wise pay-link username", zelle: "Zelle email or phone", other: "e.g. Kaspi +7 701 000 00 00, or IBAN" }[payPick]}
+                placeholder={{ venmo: t("Venmo username"), paypal: t("PayPal.me username"), cashapp: t("Cash App cashtag"), revolut: t("Revolut.me username"), monzo: t("Monzo.me username (GBP bills)"), wise: t("Wise pay-link username"), zelle: t("Zelle email or phone"), other: t("e.g. Kaspi +7 701 000 00 00, or IBAN") }[payPick]}
                 autoCapitalize="none"
                 autoCorrect="off"
                 inputMode={payPick === "zelle" ? "email" : "text"}
               />
-              {handles[payPick] && !cleanHandleFor(payPick, handles[payPick]) && <small className="err">That doesn't look right, so it won't be added.</small>}
+              {handles[payPick] && !cleanHandleFor(payPick, handles[payPick]) && <small className="err">{t("That doesn't look right, so it won't be added.")}</small>}
             </>
           )}
-          <p className="fine left">Saved on this phone. Friends get a button that opens your app. {APP_NAME} never touches money.</p>
+          <p className="fine left">{t("Saved on this phone. Friends get a button that opens your app. Oioi never touches money.")}</p>
         </div>
 
-        <p className="fine left">Tax and tip are split fairly, in proportion to what each person had.</p>
+        <p className="fine left">{t("Tax and tip are split fairly, in proportion to what each person had.")}</p>
         {liveEnabled() && (
           <label className="switchrow">
             <input type="checkbox" checked={pickMode} onChange={(e) => setPickMode(e.target.checked)} />
             <span>
-              <strong>Let friends pick their own items</strong>
-              <small>Each friend taps what they had on their phone. Needs the bill saved online.</small>
+              <strong>{t("Let friends pick their own items")}</strong>
+              <small>{t("Each friend taps what they had on their phone. Needs the bill saved online.")}</small>
             </span>
           </label>
         )}
         {error && <p className="err">{error}</p>}
         <button className="btn big stick" onClick={makeLink} disabled={busy}>
-          {busy ? "Making your link…" : <>Looks right, get the link <Icon name="arrow" /></>}
+          {busy ? t("Making your link…") : <>Looks right, get the link <Icon name="arrow" /></>}
         </button>
       </Screen>
     );
@@ -1118,8 +1120,8 @@ export function Flow() {
     const money = (c: number) => (bill.collect ? formatMoney(convertCents(c, bill.collect.rate), bill.collect.currency) : formatMoney(c, bill.currency));
     const hash = liveRef ? `live-${liveRef.id}` : link.split("/b/")[1] || "";
     return (
-      <Screen key={step} tone="lime" title="Send it" onBack={() => setStep("review")}>
-        <p className="lead">{liveRef ? "Each friend taps what they had. You see who has picked in My bills." : "Each friend gets their own link, so nobody has to pick their name."}</p>
+      <Screen key={step} tone="lime" title={t("Send it")} onBack={() => setStep("review")}>
+        <p className="lead">{liveRef ? t("Each friend taps what they had. You see who has picked in My bills.") : t("Each friend gets their own link, so nobody has to pick their name.")}</p>
         <div className="card flat">
           {liveRef &&
             bill.people.filter((p) => p !== bill.payer).map((p) => (
@@ -1127,14 +1129,14 @@ export function Flow() {
                 <span>
                   <strong>{p}</strong>
                   <br />
-                  <small className="fine left">picks their items</small>
+                  <small className="fine left">{t("picks their items")}</small>
                 </span>
                 <button className="btn small" onClick={() => sendTo(hash, bill.title, bill.payer, bill.currency, p, 0)}>
-                  {sentTo === `${hash}:${p}` ? "Copied" : <><Icon name="send" /> Send</>}
+                  {sentTo === `${hash}:${p}` ? t("Copied") : <><Icon name="send" />{t("Send")}</>}
                 </button>
               </div>
             ))}
-          {!liveRef && totals.settlements.length === 0 && <p className="fine">Nobody owes anything.</p>}
+          {!liveRef && totals.settlements.length === 0 && <p className="fine">{t("Nobody owes anything.")}</p>}
           {!liveRef && totals.settlements.map((s) => (
             <div key={s.from} className="trow">
               <span>
@@ -1143,13 +1145,13 @@ export function Flow() {
                 <small className="fine left">{money(s.cents)}</small>
               </span>
               <button className="btn small" onClick={() => sendTo(hash, bill.title, bill.payer, bill.currency, s.from, s.cents, bill.collect)}>
-                {sentTo === `${hash}:${s.from}` ? "Copied" : <><Icon name="send" /> Send</>}
+                {sentTo === `${hash}:${s.from}` ? t("Copied") : <><Icon name="send" />{t("Send")}</>}
               </button>
             </div>
           ))}
         </div>
         <button className="link" onClick={copy}>
-          {copied ? "Copied" : "Or copy one link for the group chat"}
+          {copied ? t("Copied") : t("Or copy one link for the group chat")}
         </button>
         <button
           className="btn big stick"
@@ -1157,13 +1159,10 @@ export function Flow() {
             reset();
             setToast("Saved in My bills");
           }}
-        >
-          Done
-        </button>
+        >{t("Done")}</button>
         <button className="link" onClick={() => setStep("review")}>
-          <Icon name="pencil" /> Edit the bill
-        </button>
-        <p className="fine">Saved in My bills on this phone. Tick people off there as they pay you back.</p>
+          <Icon name="pencil" />{t("Edit the bill")}</button>
+        <p className="fine">{t("Saved in My bills on this phone. Tick people off there as they pay you back.")}</p>
       </Screen>
     );
   }
