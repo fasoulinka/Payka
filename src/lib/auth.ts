@@ -28,17 +28,34 @@ function toSession(j: { access_token: string; refresh_token: string; expires_in?
   };
 }
 
-export async function sendCode(email: string): Promise<void> {
-  const res = await fetch(`${URL_}/auth/v1/otp`, { method: "POST", headers: H, body: JSON.stringify({ email, create_user: true }) });
+export async function sendLink(email: string): Promise<void> {
+  const redirect = encodeURIComponent(window.location.origin);
+  const res = await fetch(`${URL_}/auth/v1/otp?redirect_to=${redirect}`, { method: "POST", headers: H, body: JSON.stringify({ email, create_user: true }) });
   if (!res.ok) throw new Error(res.status === 429 ? "rate" : "send");
 }
 
-export async function verifyCode(email: string, token: string): Promise<Session> {
-  const res = await fetch(`${URL_}/auth/v1/verify`, { method: "POST", headers: H, body: JSON.stringify({ type: "email", email, token: token.replace(/\s/g, "") }) });
-  if (!res.ok) throw new Error("code");
-  const s = toSession(await res.json());
-  save(SESSION, s);
-  return s;
+/** When the emailed link opens the app, it carries the session in the URL hash. Reads it, saves it, cleans the URL. */
+export async function sessionFromUrl(): Promise<Session | null> {
+  const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const access = h.get("access_token");
+  const refresh = h.get("refresh_token");
+  if (!access || !refresh) return null;
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  try {
+    const res = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: `Bearer ${access}` } });
+    if (!res.ok) return null;
+    const u = (await res.json()) as { id: string; email?: string };
+    const s: Session = {
+      access_token: access,
+      refresh_token: refresh,
+      expires_at: Math.floor(Date.now() / 1000) + Number(h.get("expires_in") || 3600),
+      user: { id: u.id, email: u.email ?? "" },
+    };
+    save(SESSION, s);
+    return s;
+  } catch {
+    return null;
+  }
 }
 
 /** A valid access token, refreshed when it is about to expire. null if signed out. */

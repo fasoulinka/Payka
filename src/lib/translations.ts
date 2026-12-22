@@ -1,6 +1,8 @@
 // Generated UI translations. Key = the English text. Missing keys fall back to English.
 export const TRANSLATIONS: Record<string, Record<string, string>> = {
   es: {
+    "Email me a sign-in link": "Envíame un enlace de acceso",
+    "We sent a sign-in link to {email}. Open it on this phone.": "Enviamos un enlace de acceso a {email}. Ábrelo en este teléfono.",
     "+ Add item": "+ Añadir artículo",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 artículo sin asignar, así que lo comparten todos. Toca los nombres para cambiarlo.",
     "Account": "Cuenta",
@@ -192,6 +194,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Idioma",
   },
   pt: {
+    "Email me a sign-in link": "Envie-me um link de acesso",
+    "We sent a sign-in link to {email}. Open it on this phone.": "Enviamos um link de acesso para {email}. Abra neste celular.",
     "+ Add item": "+ Adicionar item",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 item sem dono, então todos dividem. Toque nos nomes para mudar.",
     "Account": "Conta",
@@ -383,6 +387,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Idioma",
   },
   fr: {
+    "Email me a sign-in link": "Envoyez-moi un lien de connexion",
+    "We sent a sign-in link to {email}. Open it on this phone.": "Nous avons envoyé un lien de connexion à {email}. Ouvrez-le sur ce téléphone.",
     "+ Add item": "+ Ajouter un article",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 article non attribué, il est donc partagé par tous. Touchez les noms pour changer.",
     "Account": "Compte",
@@ -574,6 +580,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Langue",
   },
   de: {
+    "Email me a sign-in link": "Anmelde-Link per E-Mail senden",
+    "We sent a sign-in link to {email}. Open it on this phone.": "Wir haben einen Anmelde-Link an {email} geschickt. Öffne ihn auf diesem Handy.",
     "+ Add item": "+ Artikel hinzufügen",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 Artikel ist niemandem zugeordnet und wird daher von allen geteilt. Namen antippen zum Ändern.",
     "Account": "Konto",
@@ -765,6 +773,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Sprache",
   },
   ru: {
+    "Email me a sign-in link": "Прислать ссылку для входа",
+    "We sent a sign-in link to {email}. Open it on this phone.": "Мы отправили ссылку для входа на {email}. Откройте её на этом телефоне.",
     "+ Add item": "+ Добавить позицию",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 позиция не назначена, поэтому её делят все. Нажмите на имена, чтобы изменить.",
     "Account": "Аккаунт",
@@ -956,6 +966,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Язык",
   },
   kk: {
+    "Email me a sign-in link": "Кіру сілтемесін жіберу",
+    "We sent a sign-in link to {email}. Open it on this phone.": "{email} поштасына кіру сілтемесін жібердік. Оны осы телефонда ашыңыз.",
     "+ Add item": "+ Позиция қосу",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 позиция тағайындалмаған, сондықтан оны бәрі бөліседі. Өзгерту үшін аттарды басыңыз.",
     "Account": "Аккаунт",
@@ -1147,6 +1159,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Тіл",
   },
   tr: {
+    "Email me a sign-in link": "Bana giriş bağlantısı gönder",
+    "We sent a sign-in link to {email}. Open it on this phone.": "{email} adresine giriş bağlantısı gönderdik. Bu telefonda açın.",
     "+ Add item": "+ Kalem ekle",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 kalem kimseye atanmadı, bu yüzden herkes paylaşıyor. Değiştirmek için isimlere dokunun.",
     "Account": "Hesap",
@@ -1338,6 +1352,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Dil",
   },
   hi: {
+    "Email me a sign-in link": "मुझे साइन-इन लिंक ईमेल करें",
+    "We sent a sign-in link to {email}. Open it on this phone.": "हमने {email} पर साइन-इन लिंक भेजा है। इसे इसी फ़ोन पर खोलें।",
     "+ Add item": "+ आइटम जोड़ें",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 आइटम किसी को नहीं सौंपा गया, इसलिए सब बाँटेंगे। बदलने के लिए नाम दबाएँ।",
     "Account": "खाता",
@@ -1529,6 +1545,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "भाषा",
   },
   zh: {
+    "Email me a sign-in link": "给我发登录链接",
+    "We sent a sign-in link to {email}. Open it on this phone.": "登录链接已发到 {email}，请在这部手机上打开。",
     "+ Add item": "+ 添加项目",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "有 1 个项目未分配，将由所有人平摊。点按名字可更改。",
     "Account": "账户",
@@ -1720,6 +1738,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "语言",
   },
   ja: {
+    "Email me a sign-in link": "ログインリンクをメールで送る",
+    "We sent a sign-in link to {email}. Open it on this phone.": "{email} にログインリンクを送りました。このスマホで開いてください。",
     "+ Add item": "+ 項目を追加",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 件が未割り当てのため、全員で分けます。名前をタップして変更できます。",
     "Account": "アカウント",
@@ -1911,6 +1931,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "言語",
   },
   ko: {
+    "Email me a sign-in link": "로그인 링크 받기",
+    "We sent a sign-in link to {email}. Open it on this phone.": "{email}(으)로 로그인 링크를 보냈어요. 이 휴대폰에서 열어 주세요.",
     "+ Add item": "+ 항목 추가",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1개 항목이 지정되지 않아 모두가 나눠 냅니다. 이름을 눌러 바꾸세요.",
     "Account": "계정",
@@ -2102,6 +2124,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "언어",
   },
   id: {
+    "Email me a sign-in link": "Kirim tautan masuk ke email",
+    "We sent a sign-in link to {email}. Open it on this phone.": "Kami mengirim tautan masuk ke {email}. Buka di ponsel ini.",
     "+ Add item": "+ Tambah item",
     "1 item isn't assigned, so it's shared by everyone. Tap names to change.": "1 item belum ditetapkan, jadi dibagi semua orang. Ketuk nama untuk mengubah.",
     "Account": "Akun",

@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 import { ACCESSORIES, type Accessory } from "@/lib/cat";
 import { Screen } from "./Screen";
 import { Account } from "./Account";
-import { accessToken, authEnabled, getSession, pullBundle, pushBundle, signOut, type Bundle, type Session } from "@/lib/auth";
+import { accessToken, authEnabled, getSession, pullBundle, pushBundle, sessionFromUrl, signOut, type Bundle, type Session } from "@/lib/auth";
 import { LiveBillCard } from "./LiveBillCard";
 import { fetchRate, guessHomeCurrency } from "@/lib/home";
 import { createLive, liveEnabled, newSecret } from "@/lib/live";
@@ -180,6 +180,14 @@ export function Flow() {
     }
     setRemoved(load<string[]>("oioi.removed", []));
     setAcct(getSession());
+    if (window.location.hash.includes("access_token")) {
+      sessionFromUrl().then((sess) => {
+        if (sess) {
+          setAcct(sess);
+          setToast(t("Signed in. Your bills will follow you."));
+        }
+      });
+    }
     setHome(load("oioi.home", guessHomeCurrency(navigator.language || "en-US")) as Currency);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
     if (new URLSearchParams(window.location.search).get("shared") === "1") {
@@ -815,11 +823,6 @@ export function Flow() {
         session={acct}
         syncing={syncing}
         onBack={() => setStep("home")}
-        onSignedIn={(sess) => {
-          setAcct(sess);
-          setToast("Signed in. Your bills will follow you.");
-          setStep("home");
-        }}
         onSignOut={() => {
           signOut();
           setAcct(null);
