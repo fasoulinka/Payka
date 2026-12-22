@@ -35,28 +35,6 @@ export async function fileToResizedDataUrl(file: File, maxDim = 1280, quality = 
   return canvas.toDataURL("image/jpeg", quality);
 }
 
-export function demoBill(me: string): Bill {
-  const you = me || "Me";
-  const friends = ["Molly", "Dani"];
-  return {
-    v: 1,
-    title: "Sushi night",
-    currency: "USD",
-    payer: you,
-    people: [you, ...friends],
-    items: [
-      { id: "d0", name: "Dragon roll", cents: 1600, people: [you] },
-      { id: "d1", name: "Salmon nigiri", cents: 1200, people: ["Dani"] },
-      { id: "d2", name: "Mochi ice cream", cents: 750, people: ["Molly"] },
-      { id: "d3", name: "Edamame (to share)", cents: 600, people: [] },
-      { id: "d4", name: "Green tea", cents: 450, people: [you, "Molly"] },
-    ],
-    taxCents: 360,
-    tipCents: 900,
-    handles: {},
-  };
-}
-
 export function newId(): string {
   return "i" + Math.random().toString(36).slice(2, 8);
 }

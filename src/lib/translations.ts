@@ -1,6 +1,8 @@
 // Generated UI translations. Key = the English text. Missing keys fall back to English.
 export const TRANSLATIONS: Record<string, Record<string, string>> = {
   es: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "Yo tomé el sushi, mi amigo el helado, compartimos las patatas…",
+    "Dinner with friends": "Cena con amigos",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "¡Hola {name}! Tu parte de {title} es {amt}. Toca para pagar a {payer}:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "¡Hola {name}! Toca lo que tomaste en {title} y paga a {payer}:",
     "our bill": "nuestra cuenta",
@@ -197,6 +199,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Idioma",
   },
   pt: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "Eu comi o sushi, meu amigo pegou o sorvete, dividimos as batatas…",
+    "Dinner with friends": "Jantar com amigos",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "Oi {name}! Sua parte de {title} é {amt}. Toque para pagar {payer}:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "Oi {name}! Toque o que você consumiu em {title} e pague {payer}:",
     "our bill": "nossa conta",
@@ -393,6 +397,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Idioma",
   },
   fr: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "J'ai pris les sushis, mon ami la glace, on partage les frites…",
+    "Dinner with friends": "Dîner entre amis",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "Salut {name} ! Ta part pour {title} est de {amt}. Touche pour payer {payer} :",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "Salut {name} ! Touche ce que tu as pris pour {title} et paie {payer} :",
     "our bill": "notre note",
@@ -589,6 +595,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Langue",
   },
   de: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "Ich hatte das Sushi, mein Freund das Eis, die Pommes teilen wir…",
+    "Dinner with friends": "Abendessen mit Freunden",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "Hey {name}! Dein Anteil für {title} ist {amt}. Tippen, um {payer} zu bezahlen:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "Hey {name}! Tippe an, was du bei {title} hattest, und bezahle {payer}:",
     "our bill": "unsere Rechnung",
@@ -785,6 +793,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Sprache",
   },
   ru: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "Я брал суши, друг — мороженое, картошку делим пополам…",
+    "Dinner with friends": "Ужин с друзьями",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "Привет, {name}! Твоя доля за «{title}» — {amt}. Нажми, чтобы заплатить {payer}:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "Привет, {name}! Отметь, что ты брал(а) в «{title}», и заплати {payer}:",
     "our bill": "наш счёт",
@@ -981,6 +991,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Язык",
   },
   kk: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "Мен суши алдым, досым балмұздақ алды, фриді бөлісеміз…",
+    "Dinner with friends": "Достармен кешкі ас",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "Сәлем, {name}! «{title}» бойынша үлесің — {amt}. {payer} адамға төлеу үшін бас:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "Сәлем, {name}! «{title}» бойынша не алғаныңды белгіле де, {payer} адамға төле:",
     "our bill": "біздің шот",
@@ -1177,6 +1189,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Тіл",
   },
   tr: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "Ben suşi yedim, arkadaşım dondurma aldı, patatesi paylaştık…",
+    "Dinner with friends": "Arkadaşlarla akşam yemeği",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "Selam {name}! {title} için payın {amt}. {payer} kişisine ödemek için dokun:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "Selam {name}! {title} için ne yediğine dokun ve {payer} kişisine öde:",
     "our bill": "hesabımız",
@@ -1373,6 +1387,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "Dil",
   },
   hi: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "मैंने सुशी ली, दोस्त ने आइसक्रीम, फ्राइज़ आधे-आधे…",
+    "Dinner with friends": "दोस्तों के साथ डिनर",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "हाय {name}! {title} में आपका हिस्सा {amt} है। {payer} को भुगतान करने के लिए दबाएँ:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "हाय {name}! {title} में आपने जो लिया उसे चुनें और {payer} को भुगतान करें:",
     "our bill": "हमारा बिल",
@@ -1569,6 +1585,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "भाषा",
   },
   zh: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "我吃了寿司，朋友点了冰淇淋，薯条我们分着吃…",
+    "Dinner with friends": "朋友聚餐",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "嗨 {name}！{title} 你的份额是 {amt}。点这里付给 {payer}：",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "嗨 {name}！点选你在 {title} 吃了什么，然后付给 {payer}：",
     "our bill": "我们的账单",
@@ -1765,6 +1783,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "语言",
   },
   ja: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "私は寿司、友だちはアイス、ポテトはシェア…",
+    "Dinner with friends": "友だちとディナー",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "{name}、{title}のあなたの分は {amt} です。タップして{payer}に支払う:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "{name}、{title}で食べたものをタップして、{payer}に支払ってね:",
     "our bill": "今回の会計",
@@ -1961,6 +1981,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "言語",
   },
   ko: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "나는 초밥, 친구는 아이스크림, 감자튀김은 같이…",
+    "Dinner with friends": "친구들과 저녁",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "{name}님, {title} 내 몫은 {amt}예요. 눌러서 {payer}님에게 보내세요:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "{name}님, {title}에서 먹은 것을 누르고 {payer}님에게 보내세요:",
     "our bill": "우리 정산",
@@ -2157,6 +2179,8 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     "Language": "언어",
   },
   id: {
+    "I had the sushi, my friend got the ice cream, we split the fries…": "Saya pesan sushi, teman saya es krim, kentang goreng dibagi…",
+    "Dinner with friends": "Makan malam bareng teman",
     "Hey {name}! Your share for {title} is {amt}. Tap to pay {payer}:": "Hai {name}! Bagianmu untuk {title} adalah {amt}. Ketuk untuk bayar ke {payer}:",
     "Hey {name}! Tap what you had on {title} and pay {payer}:": "Hai {name}! Ketuk pesananmu di {title} lalu bayar ke {payer}:",
     "our bill": "tagihan kita",

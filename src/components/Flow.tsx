@@ -724,7 +724,7 @@ export function Flow() {
                 rows={4}
                 value={transcript}
                 onChange={(e) => { altsRef.current = []; setTranscript(e.target.value); }}
-                placeholder={t("Molly got the ice cream, I had the sushi, we split the fries…")}
+                placeholder={t("I had the sushi, my friend got the ice cream, we split the fries…")}
               />
             </label>
 
@@ -939,7 +939,7 @@ export function Flow() {
       <Screen key={step} tone="lav" title={t("Does this look right?")} onBack={() => setStep(editingHash ? "bills" : "talk")}>
         <label className="field">
           <span>{t("What was it?")}</span>
-          <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder={t("Sushi night")} maxLength={60} />
+          <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder={t("Dinner with friends")} maxLength={60} />
         </label>
 
         {unclear && <p className="note">{unclear}</p>}
