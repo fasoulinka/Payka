@@ -34,6 +34,15 @@ export function PayView({ bill, hash }: { bill: Bill; hash: string }) {
     setPaid(next);
     save(paidKey, next);
   }
+  async function copyText(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(id);
+      setTimeout(() => setCopied(""), 1800);
+    } catch {
+      /* ignore */
+    }
+  }
   async function nudge(name: string, cents: number) {
     const text = `Hey ${name}! Your share for ${label} is ${money(cents)} 🐱 Tap to pay: ${window.location.href}`;
     try {
@@ -130,13 +139,20 @@ export function PayView({ bill, hash }: { bill: Bill; hash: string }) {
 
       {mine.total > 0 && !isPaid && (
         <div className="paybtns">
-          {links.map((l) => (
-            <a key={l.id} className="btn big" href={l.href} target="_blank" rel="noopener noreferrer">
-              Pay with {l.label}
-            </a>
-          ))}
+          {links.map((l) =>
+            l.href ? (
+              <a key={l.id} className="btn big" href={l.href} target="_blank" rel="noopener noreferrer">
+                Pay with {l.label}
+              </a>
+            ) : (
+              <button key={l.id} className="btn big alt" onClick={() => copyText(l.id, l.copy || "")}>
+                {copied === l.id ? "Copied ✓" : `${l.label}: copy ${l.id === "zelle" ? "email / phone" : "details"}`}
+                <small className="sub">{l.copy}</small>
+              </button>
+            ),
+          )}
           {links.length === 0 && <p className="note">{bill.payer} hasn't added a way to pay yet. Ask them how they'd like to be paid.</p>}
-          {links.some((l) => !l.hasAmount) && <p className="fine">Revolut opens {bill.payer}'s page without the amount, so type {money(mine.total)}.</p>}
+          {links.some((l) => !l.hasAmount) && <p className="fine">Some apps don't take an amount from a link, so send exactly {money(mine.total)}.</p>}
         </div>
       )}
       {mine.total > 0 && (

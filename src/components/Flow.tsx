@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MascotFrame } from "./Cat";
 import { Screen } from "./Screen";
 import { APP_NAME, TAGLINE } from "@/lib/config";
-import { demoBill, fileToResizedDataUrl, load, newId, save } from "@/lib/client";
+import { fileToResizedDataUrl, load, newId, save } from "@/lib/client";
 import {
   CURRENCIES,
-  cleanHandle,
+  cleanHandleFor,
+  HANDLE_KEYS,
   cleanName,
   computeTotals,
   decodeBill,
@@ -21,10 +22,10 @@ import {
   type Item,
 } from "@/lib/split";
 
-type Step = "home" | "talk" | "review" | "share" | "tabs";
+type Step = "home" | "talk" | "review" | "share" | "bills";
 type Entry = { hash: string; title: string; date: string; payer: string; people: string[]; currency: string };
 
-const BUBBLE_COLORS = ["#c6ff4d", "#4da3ff", "#ef6a4f", "#a68bf0", "#ffc98b"];
+const BUBBLE_COLORS = ["#f6c6d8", "#4da3ff", "#f27d95", "#e3a9e0", "#ffd3da"];
 function colorFor(name: string) {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -128,6 +129,9 @@ export function Flow() {
   const [billDate, setBillDate] = useState("");
   const [paidTick, setPaidTick] = useState(0);
   const [editPeople, setEditPeople] = useState(false);
+  const [editMe, setEditMe] = useState(false);
+  const [toast, setToast] = useState("");
+  const [busyIdx, setBusyIdx] = useState(0);
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
   const altsRef = useRef<string[]>([]);
@@ -161,6 +165,18 @@ export function Flow() {
     save("oioi.lang", lang);
     save("oioi.history", history);
   }, [ready, me, friends, handles, lang, history]);
+
+  useEffect(() => {
+    if (!busy) return;
+    setBusyIdx(0);
+    const t = setInterval(() => setBusyIdx((i) => i + 1), 2400);
+    return () => clearInterval(t);
+  }, [busy]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const totals = useMemo(() => (bill ? computeTotals(bill) : null), [bill]);
 
@@ -315,14 +331,6 @@ export function Flow() {
     }
   }
 
-  function startDemo() {
-    setMe((m) => m || "Kamilla");
-    setBill({ ...demoBill(me || "Kamilla"), handles });
-    setUnclear("");
-    setBillDate(todayISO());
-    setStep("review");
-  }
-
   function reset() {
     setPhoto(null);
     setTranscript("");
@@ -335,7 +343,7 @@ export function Flow() {
 
   function makeLink() {
     if (!bill) return;
-    const final: Bill = { ...bill, handles };
+    const final: Bill = { ...bill, handles: cleanHandles(handles) };
     const hash = encodeBill(final);
     setLink(`${window.location.origin}/b/${hash}`);
     const entry: Entry = {
@@ -364,6 +372,14 @@ export function Flow() {
 
   /* ------------------------------ bill edits --------------------------- */
 
+  const cleanHandles = (h: Handles): Handles => {
+    const out: Handles = {};
+    for (const k of HANDLE_KEYS) {
+      const v = cleanHandleFor(k, h[k]);
+      if (v) out[k] = v;
+    }
+    return out;
+  };
   const patchBill = (p: Partial<Bill>) => setBill((b) => (b ? { ...b, ...p } : b));
   const patchItem = (id: string, p: Partial<Item>) =>
     setBill((b) => (b ? { ...b, items: b.items.map((i) => (i.id === id ? { ...i, ...p } : i)) } : b));
@@ -390,7 +406,7 @@ export function Flow() {
     return { total: rows.filter((r) => !r.paid).reduce((a, r) => a + r.cents, 0), rows };
   };
   void paidTick;
-  const openTabs = history.filter((e) => unpaidOf(e).total > 0).length;
+  const openBills = history.filter((e) => unpaidOf(e).total > 0).length;
   function togglePaidFor(e: Entry, name: string) {
     const key = `oioi.paid.${e.hash}`;
     const cur = load<Record<string, boolean>>(key, {});
@@ -420,11 +436,12 @@ export function Flow() {
 
   /* -------------------------------- views ------------------------------ */
 
-  if (!ready) return <Screen tone="lime" title={TAGLINE}><div className="center"><MascotFrame mood="sleepy" tone="lime" /></div></Screen>;
+  if (!ready) return <Screen key={step} tone="lime" title={TAGLINE}><div className="center"><MascotFrame mood="sleepy" tone="lime" /></div></Screen>;
 
   if (step === "home") {
     return (
-      <Screen tone="lime" title={<>Snap it.<br />Say it.<br />Settled.</>}>
+      <Screen key={step} tone="lime" title={<>Snap it.<br />Say it.<br />Settled.</>}>
+        {toast && <p className="toast">{toast}</p>}
         <MascotFrame mood="happy" tone="blue" />
         <label className="btn big">
           📸 Snap the receipt
@@ -440,29 +457,26 @@ export function Flow() {
           />
         </label>
         <button className="btn ghost" onClick={() => setStep("talk")}>
-          No photo? Just tell me
+          🎤 No receipt? Just talk
         </button>
         {history.length > 0 && (
-          <button className="btn ghost" onClick={() => setStep("tabs")}>
-            📒 My tabs{openTabs > 0 ? ` · ${openTabs} still open` : ""}
+          <button className="btn ghost" onClick={() => setStep("bills")}>
+            📒 My bills{openBills > 0 ? ` · ${openBills} open` : ""}
           </button>
         )}
-        <button className="link" onClick={startDemo}>
-          Try a demo bill
-        </button>
         {error && <p className="err">{error}</p>}
-        <p className="fine">No account. No logging. {APP_NAME} reads the receipt, you say who had what, friends get a link.</p>
+        <p className="fine">No account. Your bills are saved on this phone, in My bills.</p>
       </Screen>
     );
   }
 
   if (step === "talk") {
     return (
-      <Screen tone="blue" title={busy ? "Reading it…" : "Who had what?"} kicker="Step 2" onBack={busy ? undefined : () => setStep("home")}>
+      <Screen key={step} tone="blue" title={busy ? "Reading it…" : "Who had what?"} kicker="Step 2" onBack={busy ? undefined : () => setStep("home")}>
         {busy ? (
           <div className="center">
             <MascotFrame mood="thinking" tone="peach" />
-            <p className="lead">Counting every cent{photo ? " on that receipt" : ""}…</p>
+            <p className="lead">{(photo ? ["Reading the receipt…", "Matching who had what…", "Doing the math…", "Almost there…"] : ["Listening to what you said…", "Matching who had what…", "Doing the math…", "Almost there…"])[Math.min(busyIdx, 3)]}</p>
           </div>
         ) : (
           <>
@@ -505,10 +519,19 @@ export function Flow() {
               </select>
             </div>
 
-            <label className="field">
-              <span>I'm</span>
-              <input value={me} onChange={(e) => setMe(e.target.value)} placeholder="Your name" maxLength={40} />
-            </label>
+            {me && !editMe ? (
+              <p className="fine left">
+                Hi {me}!{" "}
+                <button className="link inline" onClick={() => setEditMe(true)}>
+                  Not you?
+                </button>
+              </p>
+            ) : (
+              <label className="field">
+                <span>Your name</span>
+                <input value={me} onChange={(e) => setMe(e.target.value)} onBlur={() => me.trim() && setEditMe(false)} placeholder="Your name" maxLength={40} />
+              </label>
+            )}
 
             <div className="field">
               <span>Who's here?</span>
@@ -530,6 +553,7 @@ export function Flow() {
                       style={{ background: colorFor(f) }}
                       onClick={() => togglePresent(f)}
                       aria-pressed={isPresent(f)}
+                      aria-label={f}
                     >
                       {isPresent(f) && <span className="shades" aria-hidden>😎</span>}
                       <span className="ini">{(f[0] || "?").toUpperCase()}</span>
@@ -573,7 +597,7 @@ export function Flow() {
               </div>
             )}
 
-            <button className="btn big" onClick={split}>
+            <button className="btn big stick" onClick={split}>
               Split it ✨
             </button>
           </>
@@ -582,11 +606,11 @@ export function Flow() {
     );
   }
 
-  if (step === "tabs") {
+  if (step === "bills") {
     const money = (c: number, cur: string) => formatMoney(c, cur);
     return (
-      <Screen tone="peach" title="My tabs" kicker="Saved on this phone" onBack={() => setStep("home")}>
-        {history.length === 0 && <p className="lead">Nothing yet. Split a bill and it shows up here.</p>}
+      <Screen key={step} tone="peach" title="My bills" kicker="Saved on this phone" onBack={() => setStep("home")}>
+        {history.length === 0 && <p className="lead">Nothing yet. Split a bill and it will be saved here.</p>}
         {history.map((e) => {
           const u = unpaidOf(e);
           return (
@@ -632,7 +656,7 @@ export function Flow() {
             </div>
           );
         })}
-        <p className="fine">Tabs live on this phone only. Tick “Paid” when someone pays you back. Link and tick stay in sync with the payer page.</p>
+        <p className="fine">Bills live on this phone only. Tick “Paid” when someone pays you back. Link and tick stay in sync with the payer page.</p>
       </Screen>
     );
   }
@@ -641,7 +665,7 @@ export function Flow() {
     const money = (c: number) => formatMoney(c, bill.currency);
     const unassigned = bill.items.filter((i) => i.people.length === 0).length;
     return (
-      <Screen tone="lav" title="Does this look right?" kicker="Step 3" onBack={() => setStep("talk")}>
+      <Screen key={step} tone="lav" title="Does this look right?" kicker="Step 3" onBack={() => setStep("talk")}>
         <label className="field">
           <span>What was it?</span>
           <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder="Sushi night" maxLength={60} />
@@ -751,30 +775,34 @@ export function Flow() {
           </div>
         </div>
 
-        <details className="card pay">
-          <summary>How should friends pay {bill.payer}? (optional)</summary>
-          <p className="fine">Friends get buttons that open your payment app with the amount filled in. {APP_NAME} never touches money.</p>
-          {(["venmo", "paypal", "cashapp", "revolut"] as const).map((k) => (
+        <details className="card pay" open={Object.keys(handles).length === 0}>
+          <summary>How should friends pay {bill.payer}?</summary>
+          <p className="fine">Add once, saved on this phone. Friends get a button that opens your app. {APP_NAME} never touches money.</p>
+          {HANDLE_KEYS.map((k) => (
             <label key={k} className="field">
-              <span>{{ venmo: "Venmo", paypal: "PayPal.me", cashapp: "Cash App", revolut: "Revolut.me" }[k]} username</span>
+              <span>
+                {{ venmo: "Venmo", paypal: "PayPal.me", cashapp: "Cash App", revolut: "Revolut.me", monzo: "Monzo.me (GBP)", wise: "Wise pay link", zelle: "Zelle", other: "Bank / Kaspi / other" }[k]}
+              </span>
               <input
                 value={handles[k] ?? ""}
                 onChange={(e) => {
                   const h = { ...handles };
-                  const v = cleanHandle(e.target.value);
-                  if (v) h[k] = v;
+                  const raw = e.target.value.slice(0, 80);
+                  if (raw.trim()) h[k] = raw;
                   else delete h[k];
                   setHandles(h);
                 }}
-                placeholder="username"
+                placeholder={{ venmo: "username", paypal: "username", cashapp: "cashtag", revolut: "username", monzo: "username", wise: "username", zelle: "email or phone", other: "e.g. Kaspi +7 701 000 00 00, or IBAN" }[k]}
                 autoCapitalize="none"
                 autoCorrect="off"
+                inputMode={k === "zelle" ? "email" : "text"}
               />
+              {handles[k] && !cleanHandleFor(k, handles[k]) && <small className="err">That doesn't look right, so it won't be added.</small>}
             </label>
           ))}
         </details>
 
-        <button className="btn big" onClick={makeLink}>
+        <button className="btn big stick" onClick={makeLink}>
           Looks right, get the link →
         </button>
       </Screen>
@@ -785,7 +813,7 @@ export function Flow() {
     const money = (c: number) => formatMoney(c, bill.currency);
     const canShare = typeof navigator !== "undefined" && "share" in navigator;
     return (
-      <Screen tone="lime" title="Settled! 🎉" kicker="Done" onBack={() => setStep("review")}>
+      <Screen key={step} tone="lime" title="Settled! 🎉" onBack={() => setStep("review")}>
         <MascotFrame mood="money" tone="peach" />
         <p className="lead">Send this to the group. Friends tap their name and pay {bill.payer}. No account needed.</p>
         <input className="linkbox" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" />
@@ -813,13 +841,16 @@ export function Flow() {
             </div>
           ))}
         </div>
-        <a className="btn ghost" href={link} target="_blank" rel="noopener noreferrer">
-          Preview what friends see
-        </a>
-        <button className="link" onClick={reset}>
-          Split another bill
+        <button
+          className="btn big stick"
+          onClick={() => {
+            reset();
+            setToast("✓ Saved in My bills");
+          }}
+        >
+          Done ✓
         </button>
-        <p className="fine">The bill lives inside the link, so nothing is stored on a server. Ticking “paid” only marks it on that person's own phone.</p>
+        <p className="fine">Saved in My bills on this phone. Tick people off there as they pay you back.</p>
       </Screen>
     );
   }

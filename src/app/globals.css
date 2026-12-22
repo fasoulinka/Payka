@@ -1,10 +1,10 @@
 :root {
-  --ink: #111;
-  --lime: #c6ff4d;
+  --ink: #1a1216;
+  --lime: #f6c6d8;   /* blush pink (kept the old variable name) */
   --blue: #4da3ff;
-  --coral: #ef6a4f;
-  --lav: #a68bf0;
-  --peach: #ffc98b;
+  --coral: #f27d95;  /* rose */
+  --lav: #e3a9e0;    /* orchid pink */
+  --peach: #ffd3da;  /* pale rose */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -34,7 +34,7 @@ body {
 .brandrow { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; font-size: 20px; letter-spacing: -0.02em; }
 .cat.mini { width: 36px; height: auto; border: 2.5px solid var(--ink); border-radius: 10px; background: var(--peach); padding: 2px; }
-.kicker { font-weight: 800; font-size: 13px; padding: 5px 11px; border: 2.5px solid var(--ink); border-radius: 999px; background: #fff; }
+.kicker { font-weight: 800; font-size: 13px; opacity: 0.7; padding: 4px 2px; }
 .back {
   width: 44px; height: 44px; border-radius: 999px; border: 3px solid var(--ink); background: #fff;
   font-size: 22px; font-weight: 900; cursor: pointer; box-shadow: 3px 3px 0 var(--ink);
@@ -141,3 +141,12 @@ details.pay[open] summary { margin-bottom: 8px; }
 .fine.left { text-align: left; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .bwrap { animation: none; } }
+
+/* polish */
+.screen { animation: enter 0.22s ease-out both; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
+.btn.stick { position: sticky; bottom: 10px; z-index: 5; box-shadow: 0 0 0 6px #fff, 3px 4px 0 6px var(--ink); }
+.btn.alt { flex-direction: column; gap: 2px; background: #fff; color: var(--ink); }
+.btn .sub { font-weight: 600; font-size: 13px; opacity: 0.75; word-break: break-all; }
+.toast { background: var(--ink); color: #fff; border-radius: 999px; padding: 10px 16px; font-weight: 800; text-align: center; margin: 0; animation: enter 0.25s ease-out both; }

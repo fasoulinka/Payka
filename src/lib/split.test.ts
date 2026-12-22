@@ -192,3 +192,20 @@ describe("even fees and shared items", () => {
     expect(t.perPerson.A.total + t.perPerson.B.total + t.perPerson.C.total).toBe(3300);
   });
 });
+
+import { paymentLinks as _pl, validateBill as _vb } from "./split";
+describe("payment methods", () => {
+  const mk = (handles: Record<string, string>, currency = "USD") =>
+    _vb({ v: 1, title: "", currency, payer: "A", people: ["A", "B"], items: [{ id: "1", name: "x", cents: 1000, people: [] }], taxCents: 0, tipCents: 0, handles })!;
+  it("zelle and other are copy-only", () => {
+    const l = _pl(mk({ zelle: "a@b.co", other: "Kaspi +7 701 000 00 00" }), 500, "n");
+    expect(l.map((x) => [x.id, !!x.href, x.copy])).toEqual([["zelle", false, "a@b.co"], ["other", false, "Kaspi +7 701 000 00 00"]]);
+  });
+  it("rejects a bad zelle value", () => {
+    expect(mk({ zelle: "not valid" }).handles.zelle).toBeUndefined();
+  });
+  it("monzo only for GBP and carries the amount", () => {
+    expect(_pl(mk({ monzo: "kam" }, "USD"), 500, "n")).toHaveLength(0);
+    expect(_pl(mk({ monzo: "kam" }, "GBP"), 500, "n")[0].href).toContain("/kam/5.00");
+  });
+});

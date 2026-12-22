@@ -9,7 +9,19 @@ export const CURRENCIES = [
 ] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
-export type Handles = { venmo?: string; paypal?: string; revolut?: string; cashapp?: string };
+export type Handles = {
+  venmo?: string;
+  paypal?: string;
+  revolut?: string;
+  cashapp?: string;
+  monzo?: string;
+  wise?: string;
+  /** Zelle email or phone: no payment link exists, so friends copy it. */
+  zelle?: string;
+  /** Anything else: a bank transfer, Kaspi number, IBAN... shown with a copy button. */
+  other?: string;
+};
+export const HANDLE_KEYS = ["venmo", "paypal", "cashapp", "revolut", "monzo", "wise", "zelle", "other"] as const;
 export type Item = { id: string; name: string; cents: number; people: string[] };
 export type Bill = {
   v: 1;
@@ -146,6 +158,21 @@ export function cleanHandle(x: unknown): string | undefined {
   return /^[A-Za-z0-9._-]{1,40}$/.test(h) ? h : undefined;
 }
 
+/** Zelle email/phone and free-text "other" accept more characters than a username. */
+export function cleanHandleFor(key: keyof Handles, x: unknown): string | undefined {
+  if (typeof x !== "string") return undefined;
+  if (key === "zelle") {
+    const z = x.trim();
+    return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(z) || /^\+?[\d\s().-]{7,20}$/.test(z) ? z.slice(0, 60) : undefined;
+  }
+  if (key === "other") {
+    // eslint-disable-next-line no-control-regex
+    const o = x.replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    return o || undefined;
+  }
+  return cleanHandle(x);
+}
+
 function cleanCents(x: unknown): number | null {
   if (typeof x !== "number" || !Number.isFinite(x)) return null;
   const c = Math.round(x);
@@ -184,8 +211,8 @@ export function validateBill(x: unknown): Bill | null {
 
   const handlesIn = (o.handles && typeof o.handles === "object" ? o.handles : {}) as Record<string, unknown>;
   const handles: Handles = {};
-  for (const k of ["venmo", "paypal", "revolut", "cashapp"] as const) {
-    const h = cleanHandle(handlesIn[k]);
+  for (const k of HANDLE_KEYS) {
+    const h = cleanHandleFor(k, handlesIn[k]);
     if (h) handles[k] = h;
   }
 
@@ -237,7 +264,15 @@ export function decodeBill(data: string): Bill | null {
 
 /* ------------------------------ pay links ------------------------------ */
 
-export type PayLink = { id: keyof Handles; label: string; href: string; hasAmount: boolean };
+export type PayLink = {
+  id: keyof Handles;
+  label: string;
+  /** Opens the payer's app. Absent for copy-only methods. */
+  href?: string;
+  /** Text to copy for methods with no payment link (Zelle, bank details). */
+  copy?: string;
+  hasAmount: boolean;
+};
 
 /** Deep links that open the payer's own payment app. Oioi never moves money. */
 export function paymentLinks(bill: Bill, cents: number, note: string): PayLink[] {
@@ -256,7 +291,13 @@ export function paymentLinks(bill: Bill, cents: number, note: string): PayLink[]
     out.push({ id: "paypal", label: "PayPal", hasAmount: true, href: `https://www.paypal.com/paypalme/${e(h.paypal)}/${amount}${bill.currency}` });
   if (h.cashapp && bill.currency === "USD")
     out.push({ id: "cashapp", label: "Cash App", hasAmount: true, href: `https://cash.app/$${e(h.cashapp)}/${amount}` });
+  if (h.monzo && bill.currency === "GBP")
+    out.push({ id: "monzo", label: "Monzo", hasAmount: true, href: `https://monzo.me/${e(h.monzo)}/${amount}?d=${e(note)}` });
   if (h.revolut)
     out.push({ id: "revolut", label: "Revolut", hasAmount: false, href: `https://revolut.me/${e(h.revolut)}` });
+  if (h.wise)
+    out.push({ id: "wise", label: "Wise", hasAmount: false, href: `https://wise.com/pay/me/${e(h.wise)}` });
+  if (h.zelle) out.push({ id: "zelle", label: "Zelle", hasAmount: false, copy: h.zelle });
+  if (h.other) out.push({ id: "other", label: "Bank / other", hasAmount: false, copy: h.other });
   return out;
 }
