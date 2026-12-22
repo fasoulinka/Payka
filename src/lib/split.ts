@@ -36,6 +36,8 @@ export type Bill = {
   tipCents: number;
   /** true: tax and tip are split equally among everyone; default splits them by what each person had. */
   evenFees?: boolean;
+  /** Collect in another currency (e.g. a trip bill in TRY paid back in USD). rate = collect units per 1 bill unit. */
+  collect?: { currency: Currency; rate: number };
   handles: Handles;
 };
 
@@ -222,6 +224,13 @@ export function validateBill(x: unknown): Bill | null {
     ? (o.currency as Currency)
     : "USD";
 
+  let collect: Bill["collect"];
+  const c = o.collect as { currency?: unknown; rate?: unknown } | undefined;
+  if (c && (CURRENCIES as readonly string[]).includes(c.currency as string) && c.currency !== currency) {
+    const rate = Number(c.rate);
+    if (Number.isFinite(rate) && rate > 0 && rate < 1e7) collect = { currency: c.currency as Currency, rate: Math.round(rate * 1e6) / 1e6 };
+  }
+
   return {
     v: 1,
     title: typeof o.title === "string" ? o.title.replace(/\s+/g, " ").trim().slice(0, LIMITS.title) : "",
@@ -232,6 +241,7 @@ export function validateBill(x: unknown): Bill | null {
     taxCents: Math.max(0, cleanCents(o.taxCents) ?? 0),
     tipCents: Math.max(0, cleanCents(o.tipCents) ?? 0),
     ...(o.evenFees === true ? { evenFees: true } : {}),
+    ...(collect ? { collect } : {}),
     handles,
   };
 }
@@ -281,6 +291,7 @@ export function encodeBill(bill: Bill): string {
     bill.tipCents,
     bill.evenFees ? 1 : 0,
     bill.handles,
+    bill.collect ? [bill.collect.currency, bill.collect.rate] : 0,
   ];
   return "z" + bytesToB64Url(deflateSync(strToU8(JSON.stringify(arr)), { level: 9 }));
 }
@@ -309,6 +320,7 @@ export function decodeBill(data: string): Bill | null {
         tipCents: a[7],
         evenFees: a[8] === 1,
         handles: a[9],
+        collect: Array.isArray(a[10]) ? { currency: a[10][0], rate: a[10][1] } : undefined,
       });
     }
     if (data.length > 20_000) return null;
@@ -316,6 +328,11 @@ export function decodeBill(data: string): Bill | null {
   } catch {
     return null;
   }
+}
+
+/** Converts an amount to the collect currency. Each person is rounded on their own. */
+export function convertCents(cents: number, rate: number): number {
+  return Math.round(cents * rate);
 }
 
 /* ------------------------------ pay links ------------------------------ */
@@ -331,7 +348,9 @@ export type PayLink = {
 };
 
 /** Deep links that open the payer's own payment app. Oioi never moves money. */
-export function paymentLinks(bill: Bill, cents: number, note: string): PayLink[] {
+export function paymentLinks(input: Bill, billCents: number, note: string): PayLink[] {
+  const bill: Bill = input.collect ? { ...input, currency: input.collect.currency } : input;
+  const cents = input.collect ? convertCents(billCents, input.collect.rate) : billCents;
   const amount = (cents / 100).toFixed(2);
   const e = encodeURIComponent;
   const out: PayLink[] = [];

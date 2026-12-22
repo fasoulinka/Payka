@@ -6,7 +6,10 @@ import { CameraView } from "./Camera";
 import { Icon } from "./Icon";
 import { ACCESSORIES, type Accessory } from "@/lib/cat";
 import { Screen } from "./Screen";
+import { Account } from "./Account";
+import { accessToken, authEnabled, getSession, pullBundle, pushBundle, signOut, type Bundle, type Session } from "@/lib/auth";
 import { LiveBillCard } from "./LiveBillCard";
+import { fetchRate, guessHomeCurrency } from "@/lib/home";
 import { createLive, liveEnabled, newSecret } from "@/lib/live";
 import { APP_NAME, TAGLINE } from "@/lib/config";
 import { fileToResizedDataUrl, load, newId, save } from "@/lib/client";
@@ -18,6 +21,7 @@ import {
   computeTotals,
   decodeBill,
   encodeBill,
+  convertCents,
   formatMoney,
   parseMoneyToCents,
   sameName,
@@ -27,8 +31,8 @@ import {
   type Item,
 } from "@/lib/split";
 
-type Step = "home" | "camera" | "talk" | "review" | "share" | "bills";
-type Entry = { hash: string; title: string; date: string; payer: string; people: string[]; currency: string; live?: { id: string; secret: string } };
+type Step = "home" | "camera" | "talk" | "review" | "share" | "bills" | "account";
+type Entry = { hash: string; title: string; date: string; payer: string; people: string[]; currency: string; collect?: Bill["collect"]; live?: { id: string; secret: string } };
 
 const BUBBLE_COLORS = ["#f6c6d8", "#f9d5e0", "#f2b5cb", "#e9b8e2", "#ffd3da"];
 function colorFor(name: string) {
@@ -140,7 +144,13 @@ export function Flow() {
   const [sentTo, setSentTo] = useState("");
   const [payPick, setPayPick] = useState<keyof Handles | null>(null);
   const [toast, setToast] = useState("");
+  const [acct, setAcct] = useState<Session | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const syncReady = useRef(false);
   const [pickMode, setPickMode] = useState(false);
+  const [home, setHome] = useState<Currency>("USD");
+  const [rateMsg, setRateMsg] = useState("");
   const [liveRef, setLiveRef] = useState<{ id: string; secret: string } | null>(null);
   const [busyIdx, setBusyIdx] = useState(0);
   const recRef = useRef<any>(null);
@@ -165,6 +175,24 @@ export function Flow() {
         "en-US";
       setLang(load("oioi.lang", guess));
     }
+    setRemoved(load<string[]>("oioi.removed", []));
+    setAcct(getSession());
+    setHome(load("oioi.home", guessHomeCurrency(navigator.language || "en-US")) as Currency);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if (new URLSearchParams(window.location.search).get("shared") === "1") {
+      window.history.replaceState(null, "", "/");
+      caches
+        .open("oioi-share")
+        .then(async (c) => {
+          const r = await c.match("/shared-receipt");
+          if (!r) return;
+          const blob = await r.blob();
+          await c.delete("/shared-receipt");
+          setPhoto(await fileToResizedDataUrl(new File([blob], "receipt.jpg", { type: blob.type })));
+          setStep("talk");
+        })
+        .catch(() => {});
+    }
     setMicOk(!!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
     setReady(true);
   }, []);
@@ -175,9 +203,11 @@ export function Flow() {
     save("oioi.friends", friends);
     save("oioi.handles", handles);
     save("oioi.lang", lang);
+    save("oioi.home", home);
+    save("oioi.removed", removed);
     save("oioi.history", history);
     save("oioi.cats", cats);
-  }, [ready, me, friends, handles, lang, history, cats]);
+  }, [ready, me, friends, handles, lang, history, cats, home, removed]);
 
   // every new person gets the next kind of cat (glasses, tongue, hearts...), and keeps it
   useEffect(() => {
@@ -381,7 +411,7 @@ export function Flow() {
       setBusy(true);
       try {
         const secret = newSecret();
-        const id = await createLive(final, secret);
+        const id = await createLive(final, secret, (await accessToken()) ?? undefined);
         live = { id, secret };
         hash = `live-${id}`;
       } catch {
@@ -400,6 +430,7 @@ export function Flow() {
       payer: final.payer,
       people: final.people,
       currency: final.currency,
+      collect: final.collect,
       live,
     };
     if (editingHash && editingHash !== hash && !live) {
@@ -433,6 +464,81 @@ export function Flow() {
     }
     return out;
   };
+  function makeBundle(): Bundle {
+    let hist = history.slice(0, 40);
+    const paid: Record<string, Record<string, boolean>> = {};
+    const build = () => ({ me, friends, handles, cats, home, lang, removed: removed.slice(-80), history: hist, paid });
+    for (const e of hist) {
+      const p = load<Record<string, boolean>>(`oioi.paid.${e.hash}`, {});
+      if (Object.keys(p).length) paid[e.hash] = p;
+    }
+    while (JSON.stringify(build()).length > 36000 && hist.length > 5) hist = hist.slice(0, hist.length - 5);
+    return build();
+  }
+
+  async function syncDown(session: Session | null) {
+    if (!session) return;
+    setSyncing(true);
+    try {
+      const r = (await pullBundle()) as Record<string, any> | null;
+      if (r) {
+        const gone = new Set<string>([...removed, ...((r.removed as string[]) || [])]);
+        setRemoved(Array.from(gone).slice(-80));
+        setHistory((h) => {
+          const seen = new Set(h.map((x) => x.hash));
+          const extra = ((r.history as Entry[]) || []).filter((x) => x && x.hash && !seen.has(x.hash));
+          return [...h, ...extra].filter((x) => !gone.has(x.hash)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 60);
+        });
+        setFriends((f) => Array.from(new Set([...f, ...(((r.friends as string[]) || []).filter((x) => typeof x === "string"))])));
+        setHandles((h) => ({ ...(r.handles || {}), ...h }));
+        setCats((c) => ({ ...(r.cats || {}), ...c }));
+        setMe((m) => m || (typeof r.me === "string" ? r.me : ""));
+        for (const [hash, p] of Object.entries((r.paid as Record<string, Record<string, boolean>>) || {})) {
+          const key = `oioi.paid.${hash}`;
+          save(key, { ...p, ...load<Record<string, boolean>>(key, {}) });
+        }
+        setPaidTick((t) => t + 1);
+      }
+    } catch {
+      /* offline: try again next time */
+    }
+    syncReady.current = true;
+    setSyncing(false);
+  }
+
+  useEffect(() => {
+    if (ready && acct) syncDown(acct);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, acct?.user.id]);
+
+  useEffect(() => {
+    if (!ready || !acct || !syncReady.current) return;
+    const t = setTimeout(() => {
+      pushBundle(makeBundle()).catch(() => {});
+    }, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, acct, me, friends, handles, cats, home, history, removed, paidTick, syncing]);
+
+  function removeEntry(hash: string) {
+    setHistory((h) => h.filter((x) => x.hash !== hash));
+    setRemoved((r) => [...r.filter((x) => x !== hash), hash].slice(-80));
+  }
+
+  async function setCollect(on: boolean) {
+    if (!bill) return;
+    if (!on) {
+      setRateMsg("");
+      const { collect: dropped, ...rest } = bill;
+      void dropped;
+      setBill(rest);
+      return;
+    }
+    setRateMsg("Getting today's rate…");
+    const r = await fetchRate(bill.currency, home);
+    setRateMsg(r ? "Today's market rate. Edit it if your bank's is different." : "Couldn't get today's rate. Type the rate you'll use.");
+    patchBill({ collect: { currency: home, rate: r ?? 1 } });
+  }
   const patchBill = (p: Partial<Bill>) => setBill((b) => (b ? { ...b, ...p } : b));
   const patchItem = (id: string, p: Partial<Item>) =>
     setBill((b) => (b ? { ...b, items: b.items.map((i) => (i.id === id ? { ...i, ...p } : i)) } : b));
@@ -487,9 +593,9 @@ export function Flow() {
     setPresent((p) => p.filter((x) => !sameName(x, f)));
   }
 
-  async function sendTo(hash: string, title: string, payer: string, currency: string, name: string, cents: number) {
+  async function sendTo(hash: string, title: string, payer: string, currency: string, name: string, cents: number, collect?: Bill["collect"]) {
     const url = `${window.location.origin}${hash.startsWith("live-") ? `/l/${hash.slice(5)}` : `/b/${hash}`}?for=${encodeURIComponent(name)}`;
-    const text = cents > 0 ? `Hey ${name}! Your share for ${title || "our bill"} is ${formatMoney(cents, currency)}. Tap to pay ${payer}:` : `Hey ${name}! Tap what you had on ${title || "our bill"} and pay ${payer}:`;
+    const text = cents > 0 ? `Hey ${name}! Your share for ${title || "our bill"} is ${collect ? formatMoney(convertCents(cents, collect.rate), collect.currency) : formatMoney(cents, currency)}. Tap to pay ${payer}:` : `Hey ${name}! Tap what you had on ${title || "our bill"} and pay ${payer}:`;
     if (typeof navigator !== "undefined" && "share" in navigator) {
       try {
         await navigator.share({ text, url });
@@ -550,7 +656,14 @@ export function Flow() {
           </button>
         )}
         {error && <p className="err">{error}</p>}
-        <p className="fine">No account. Your bills are saved on this phone, in My bills.</p>
+        <p className="fine">
+          {acct ? `Signed in as ${acct.user.email}.` : "No account needed. Bills are saved on this phone."}{" "}
+          {authEnabled() && (
+            <button className="link inline" onClick={() => setStep("account")}>
+              {acct ? "Account" : "Keep them safe across phones"}
+            </button>
+          )}
+        </p>
       </Screen>
     );
   }
@@ -690,8 +803,29 @@ export function Flow() {
     );
   }
 
+  if (step === "account") {
+    return (
+      <Account
+        session={acct}
+        syncing={syncing}
+        onBack={() => setStep("home")}
+        onSignedIn={(sess) => {
+          setAcct(sess);
+          setToast("Signed in. Your bills will follow you.");
+          setStep("home");
+        }}
+        onSignOut={() => {
+          signOut();
+          setAcct(null);
+          syncReady.current = false;
+          setStep("home");
+        }}
+      />
+    );
+  }
+
   if (step === "bills") {
-    const money = (c: number, cur: string) => formatMoney(c, cur);
+    const money = (c: number, cur: string, col?: Bill["collect"]) => (col ? formatMoney(convertCents(c, col.rate), col.currency) : formatMoney(c, cur));
     return (
       <Screen key={step} tone="peach" title="My bills" onBack={() => setStep("home")}>
         {history.length === 0 && <p className="lead">Nothing yet. Split a bill and it will be saved here.</p>}
@@ -713,7 +847,7 @@ export function Flow() {
                     /* ignore */
                   }
                 }}
-                onRemove={() => setHistory((h) => h.filter((x) => x.hash !== e.hash))}
+                onRemove={() => removeEntry(e.hash)}
               />
             );
           const u = unpaidOf(e);
@@ -726,18 +860,18 @@ export function Flow() {
                     {prettyDate(e.date)} · {e.payer} paid
                   </div>
                 </div>
-                <span className={`status ${u.total > 0 ? "open" : "done"}`}>{u.total > 0 ? `${money(u.total, e.currency)} open` : "All settled"}</span>
+                <span className={`status ${u.total > 0 ? "open" : "done"}`}>{u.total > 0 ? `${money(u.total, e.currency, e.collect)} open` : "All settled"}</span>
               </div>
               {u.rows.map((r) => (
                 <div key={r.name} className="billrow">
                   <div className="who2">
                     <strong>{r.name}</strong>
-                    <span className="fine left">{money(r.cents, e.currency)}</span>
+                    <span className="fine left">{money(r.cents, e.currency, e.collect)}</span>
                   </div>
                   <button
                     className="pill"
                     disabled={r.paid}
-                    onClick={() => sendTo(e.hash, e.title, e.payer, e.currency, r.name, r.cents)}
+                    onClick={() => sendTo(e.hash, e.title, e.payer, e.currency, r.name, r.cents, e.collect)}
                   >
                     <Icon name="bell" /> {sentTo === `${e.hash}:${r.name}` ? "Copied" : "Remind"}
                   </button>
@@ -764,7 +898,7 @@ export function Flow() {
                 >
                   <Icon name="copy" /> {copied ? "Copied" : "Copy link"}
                 </button>
-                <button className="pill sq" onClick={() => setHistory((h) => h.filter((x) => x.hash !== e.hash))} aria-label="Remove this bill">
+                <button className="pill sq" onClick={() => removeEntry(e.hash)} aria-label="Remove this bill">
                   <Icon name="trash" />
                 </button>
               </div>
@@ -842,13 +976,59 @@ export function Flow() {
           </label>
           <label className="field">
             <span>Currency</span>
-            <select value={bill.currency} onChange={(e) => patchBill({ currency: e.target.value as Currency })}>
+            <select value={bill.currency} onChange={(e) => patchBill({ currency: e.target.value as Currency, collect: undefined })}>
               {CURRENCIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
           </label>
         </div>
+
+        {bill.currency !== home && (
+          <div className="card flat collect">
+            <label className="switchrow">
+              <input type="checkbox" checked={!!bill.collect} onChange={(e) => setCollect(e.target.checked)} />
+              <span>
+                <strong>Collect in {home} instead</strong>
+                <small>Friends see the amount in {home}, converted from {bill.currency}.</small>
+              </span>
+            </label>
+            <label className="field">
+              <span>My currency</span>
+              <select
+                value={home}
+                onChange={async (e) => {
+                  const c = e.target.value as Currency;
+                  setHome(c);
+                  if (bill.collect && c !== bill.currency) {
+                    const r = await fetchRate(bill.currency, c);
+                    patchBill({ collect: { currency: c, rate: r ?? bill.collect.rate } });
+                  } else if (c === bill.currency) setCollect(false);
+                }}
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            {bill.collect && (
+              <div className="raterow">
+                <span>1 {bill.currency} =</span>
+                <input
+                  inputMode="decimal"
+                  value={String(bill.collect.rate)}
+                  onChange={(e) => {
+                    const r = parseFloat(e.target.value.replace(",", "."));
+                    if (Number.isFinite(r) && r > 0) patchBill({ collect: { currency: bill.collect!.currency, rate: r } });
+                  }}
+                  aria-label="Exchange rate"
+                />
+                <span>{bill.collect.currency}</span>
+              </div>
+            )}
+            {rateMsg && <small className="fine left">{rateMsg}</small>}
+          </div>
+        )}
 
         <div className="field">
           <span>Someone missing?</span>
@@ -935,7 +1115,7 @@ export function Flow() {
   }
 
   if (step === "share" && bill && totals) {
-    const money = (c: number) => formatMoney(c, bill.currency);
+    const money = (c: number) => (bill.collect ? formatMoney(convertCents(c, bill.collect.rate), bill.collect.currency) : formatMoney(c, bill.currency));
     const hash = liveRef ? `live-${liveRef.id}` : link.split("/b/")[1] || "";
     return (
       <Screen key={step} tone="lime" title="Send it" onBack={() => setStep("review")}>
@@ -962,7 +1142,7 @@ export function Flow() {
                 <br />
                 <small className="fine left">{money(s.cents)}</small>
               </span>
-              <button className="btn small" onClick={() => sendTo(hash, bill.title, bill.payer, bill.currency, s.from, s.cents)}>
+              <button className="btn small" onClick={() => sendTo(hash, bill.title, bill.payer, bill.currency, s.from, s.cents, bill.collect)}>
                 {sentTo === `${hash}:${s.from}` ? "Copied" : <><Icon name="send" /> Send</>}
               </button>
             </div>

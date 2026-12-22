@@ -6,7 +6,7 @@ import { Screen } from "./Screen";
 import { Icon } from "./Icon";
 import { APP_NAME } from "@/lib/config";
 import { load, save } from "@/lib/client";
-import { allocate, computeTotals, formatMoney, participants, paymentLinks, type Bill } from "@/lib/split";
+import { allocate, computeTotals, convertCents, formatMoney, participants, paymentLinks, type Bill } from "@/lib/split";
 
 export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill; hash: string; who?: string; onBack?: () => void; onPaid?: (name: string, paid: boolean) => void; note?: string }) {
   const [ready, setReady] = useState(false);
@@ -15,6 +15,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
   const [copied, setCopied] = useState("");
   const totals = useMemo(() => computeTotals(bill), [bill]);
   const money = (c: number) => formatMoney(c, bill.currency);
+  const cmoney = (c: number) => (bill.collect ? formatMoney(convertCents(c, bill.collect.rate), bill.collect.currency) : money(c));
   const label = bill.title || "our bill";
   const iamKey = `oioi.iam.${hash}`;
   const paidKey = `oioi.paid.${hash}`;
@@ -48,7 +49,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
     }
   }
   async function nudge(name: string, cents: number) {
-    const text = `Hey ${name}! Your share for ${label} is ${money(cents)} Tap to pay: ${window.location.href}`;
+    const text = `Hey ${name}! Your share for ${label} is ${cmoney(cents)} Tap to pay: ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(name);
@@ -121,7 +122,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
             <div key={s.from} className="row" style={{ justifyContent: "space-between" }}>
               <div>
                 <strong>{s.from}</strong>
-                <div>{money(s.cents)}</div>
+                <div>{cmoney(s.cents)}</div>
               </div>
               <button className="btn ghost small" onClick={() => nudge(s.from, s.cents)}>
                 {copied === s.from ? "Copied" : "Copy nudge"}
@@ -149,7 +150,8 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
       <MascotFrame mood={isPaid ? "happy" : "money"} tone={isPaid ? "lime" : "blue"} />
       <div className="amountcard">
         <div className="who">You owe {bill.payer}</div>
-        <div className="amt">{money(mine.total)}</div>
+        <div className="amt">{cmoney(mine.total)}</div>
+        {bill.collect && <div className="fine">{money(mine.total)} at 1 {bill.currency} = {bill.collect.rate} {bill.collect.currency}</div>}
       </div>
 
       {mine.total > 0 && !isPaid && (
@@ -162,7 +164,7 @@ export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill;
               <div className="paybtns">{links.slice(1).map((l) => payButton(l, false))}</div>
             </details>
           )}
-          {links.some((l) => !l.hasAmount) && <p className="fine">Some apps can't take the amount from a link, so send exactly {money(mine.total)}.</p>}
+          {links.some((l) => !l.hasAmount) && <p className="fine">Some apps can't take the amount from a link, so send exactly {cmoney(mine.total)}.</p>}
         </div>
       )}
       {mine.total > 0 && (

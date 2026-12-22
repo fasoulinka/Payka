@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { effective, getLive, savePaid, type LiveState } from "@/lib/live";
-import { computeTotals, formatMoney } from "@/lib/split";
+import { computeTotals, convertCents, formatMoney } from "@/lib/split";
 
 type E = { title: string; date: string; payer: string; currency: string; live: { id: string; secret: string } };
 
@@ -22,7 +22,8 @@ export function LiveBillCard({ e, dateText, onRemind, onRemove, remindedKey }: {
     return () => clearInterval(t);
   }, [load]);
 
-  const money = (c: number) => formatMoney(c, e.currency);
+  const col = s?.bill.collect;
+  const money = (c: number) => (col ? formatMoney(convertCents(c, col.rate), col.currency) : formatMoney(c, e.currency));
   const eff = s ? effective(s.bill, s.claims) : null;
   const tot = eff ? computeTotals(eff.bill) : null;
   const rows = tot ? tot.settlements.map((x) => ({ name: x.from, cents: x.cents, st: s?.paid[x.from] })) : [];

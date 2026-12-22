@@ -240,3 +240,18 @@ describe("link codec", () => {
     expect(_dec("zAAAA")).toBeNull();
   });
 });
+
+describe("collect in another currency", () => {
+  const base = { v: 1 as const, title: "Istanbul", currency: "TRY" as const, payer: "A", people: ["A", "B"], items: [{ id: "i0", name: "Kebab", cents: 100000, people: ["B"] }], taxCents: 0, tipCents: 0, handles: { venmo: "a" } };
+  it("round-trips through the link and converts pay links", () => {
+    const bill = { ...base, collect: { currency: "USD" as const, rate: 0.0231 } };
+    const back = decodeBill(encodeBill(bill));
+    expect(back?.collect).toEqual({ currency: "USD", rate: 0.0231 });
+    const links = paymentLinks(back!, 100000, "x");
+    expect(links[0].href).toContain("amount=23.10");
+  });
+  it("drops a nonsense rate or same currency", () => {
+    expect(validateBill({ ...base, collect: { currency: "USD", rate: -1 } })?.collect).toBeUndefined();
+    expect(validateBill({ ...base, collect: { currency: "TRY", rate: 2 } })?.collect).toBeUndefined();
+  });
+});

@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { PayView } from "./PayView";
 import { load, save } from "@/lib/client";
 import { effective, getLive, saveClaims, savePaid, type LiveState } from "@/lib/live";
-import { allocate, computeTotals, formatMoney } from "@/lib/split";
+import { allocate, computeTotals, convertCents, formatMoney } from "@/lib/split";
 
 export function LiveView({ id, who }: { id: string; who?: string }) {
   const [state, setState] = useState<LiveState | null>(null);
@@ -68,7 +68,7 @@ export function LiveView({ id, who }: { id: string; who?: string }) {
   }
 
   const bill = state.bill;
-  const money = (c: number) => formatMoney(c, bill.currency);
+  const money = (c: number) => (bill.collect ? formatMoney(convertCents(c, bill.collect.rate), bill.collect.currency) : formatMoney(c, bill.currency));
 
   if (!me) {
     return (
