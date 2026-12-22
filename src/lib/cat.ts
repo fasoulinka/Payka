@@ -1,5 +1,7 @@
 // Original pixel-art orange tabby, built from a tiny grid so it can change mood.
 export type Mood = "happy" | "thinking" | "sad" | "sleepy" | "money";
+export type Accessory = "glasses" | "tongue" | "heart" | "wink" | "blush";
+export const ACCESSORIES: Accessory[] = ["glasses", "tongue", "heart", "wink", "blush"];
 export const CAT_W = 16;
 export const CAT_H = 13;
 
@@ -35,7 +37,7 @@ const BASE = [
   "...oooooooooo...",
 ];
 
-export function catPixels(mood: Mood): { x: number; y: number; fill: string }[] {
+export function catPixels(mood: Mood, accessory?: Accessory): { x: number; y: number; fill: string }[] {
   const g = BASE.map((r) => r.split(""));
   const set = (r: number, c: number, ch: string) => {
     g[r][c] = ch;
@@ -96,6 +98,42 @@ export function catPixels(mood: Mood): { x: number; y: number; fill: string }[] 
       both(8, 3, "p");
       smile();
       break;
+  }
+
+  // Accessories give every friend their own cat. They are drawn over the mood.
+  if (accessory === "glasses") {
+    for (let r = 5; r <= 6; r++) for (const c of [3, 4, 5, 6, 9, 10, 11, 12]) set(r, c, "k");
+    set(5, 7, "k");
+    set(5, 8, "k");
+    set(5, 4, "w");
+    set(5, 10, "w");
+  } else if (accessory === "tongue") {
+    smile();
+    set(11, 7, "n");
+    set(11, 8, "n");
+  } else if (accessory === "heart") {
+    for (const c of [4, 6]) {
+      set(5, c, "n");
+      set(5, CAT_W - 1 - c, "n");
+    }
+    for (const c of [4, 5, 6]) {
+      set(6, c, "n");
+      set(6, CAT_W - 1 - c, "n");
+    }
+    set(7, 5, "n");
+    set(7, CAT_W - 1 - 5, "n");
+  } else if (accessory === "wink") {
+    // left eye open (happy arc), right eye a flat line
+    for (const [r, c] of [[5, 5], [6, 4], [6, 6]]) set(r, c, "k");
+    for (const [r, c] of [[5, 5], [6, 4], [6, 6], [6, 5], [7, 4], [7, 6]]) set(r, CAT_W - 1 - c, "f");
+    for (const c of [9, 10, 11]) set(6, c, "k");
+    smile();
+  } else if (accessory === "blush") {
+    smile();
+    both(8, 3, "p");
+    both(8, 4, "p");
+    both(9, 3, "p");
+    both(9, 4, "p");
   }
 
   const out: { x: number; y: number; fill: string }[] = [];

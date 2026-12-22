@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MascotFrame } from "./Cat";
 import { Screen } from "./Screen";
+import { Icon } from "./Icon";
 import { APP_NAME } from "@/lib/config";
 import { load, save } from "@/lib/client";
 import { allocate, computeTotals, formatMoney, participants, paymentLinks, type Bill } from "@/lib/split";
@@ -46,7 +47,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
     }
   }
   async function nudge(name: string, cents: number) {
-    const text = `Hey ${name}! Your share for ${label} is ${money(cents)} 🐱 Tap to pay: ${window.location.href}`;
+    const text = `Hey ${name}! Your share for ${label} is ${money(cents)} Tap to pay: ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(name);
@@ -103,7 +104,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
       </a>
     ) : (
       <button key={l.id} className={`btn ${primary ? "big" : "ghost"}`} onClick={() => copyText(l.id, l.copy || "")}>
-        {copied === l.id ? "Copied ✓" : `${l.label}: copy ${l.id === "zelle" ? "email / phone" : "details"}`}
+        {copied === l.id ? "Copied" : `${l.label}: copy ${l.id === "zelle" ? "email / phone" : "details"}`}
         <small className="sub">{l.copy}</small>
       </button>
     );
@@ -122,7 +123,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
                 <div>{money(s.cents)}</div>
               </div>
               <button className="btn ghost small" onClick={() => nudge(s.from, s.cents)}>
-                {copied === s.from ? "Copied ✓" : "Copy nudge"}
+                {copied === s.from ? "Copied" : "Copy nudge"}
               </button>
             </div>
           ))}
@@ -140,7 +141,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
   return (
     <Screen
       tone={isPaid ? "lime" : "peach"}
-      title={isPaid ? <>All square! 🎉</> : <>Hey {iam}!</>}
+      title={isPaid ? <>All square!</> : <>Hey {iam}!</>}
       kicker={label}
       onBack={() => setIam(null)}
     >
@@ -165,10 +166,10 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
       )}
       {mine.total > 0 && (
         <button className={`btn ${isPaid ? "ghost" : "done"}`} onClick={() => togglePaid(iam)}>
-          {isPaid ? "Undo: not paid yet" : "I paid ✓"}
+          {isPaid ? "Undo: not paid yet" : <><Icon name="check" /> I paid</>}
         </button>
       )}
-      {mine.total === 0 && <p className="lead">You don't owe anything. 🐾</p>}
+      {mine.total === 0 && <p className="lead">You don't owe anything.</p>}
 
       <div className="card lines">
         <h2>Your share</h2>

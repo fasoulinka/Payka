@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MascotFrame } from "./Cat";
+import { Cat, MascotFrame } from "./Cat";
+import { CameraView } from "./Camera";
+import { Icon } from "./Icon";
+import { ACCESSORIES, type Accessory } from "@/lib/cat";
 import { Screen } from "./Screen";
 import { APP_NAME, TAGLINE } from "@/lib/config";
 import { fileToResizedDataUrl, load, newId, save } from "@/lib/client";
@@ -22,10 +25,10 @@ import {
   type Item,
 } from "@/lib/split";
 
-type Step = "home" | "talk" | "review" | "share" | "bills";
+type Step = "home" | "camera" | "talk" | "review" | "share" | "bills";
 type Entry = { hash: string; title: string; date: string; payer: string; people: string[]; currency: string };
 
-const BUBBLE_COLORS = ["#f6c6d8", "#4da3ff", "#f27d95", "#e3a9e0", "#ffd3da"];
+const BUBBLE_COLORS = ["#f6c6d8", "#f9d5e0", "#f2b5cb", "#e9b8e2", "#ffd3da"];
 function colorFor(name: string) {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -130,6 +133,7 @@ export function Flow() {
   const [paidTick, setPaidTick] = useState(0);
   const [editPeople, setEditPeople] = useState(false);
   const [editMe, setEditMe] = useState(false);
+  const [cats, setCats] = useState<Record<string, Accessory>>({});
   const [editingHash, setEditingHash] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState("");
   const [payPick, setPayPick] = useState<keyof Handles | null>(null);
@@ -147,6 +151,7 @@ export function Flow() {
     setFriends(f);
     setPresent([]);
     setHistory(load<Entry[]>("oioi.history", []));
+    setCats(load<Record<string, Accessory>>("oioi.cats", {}));
     setHandles(load("oioi.handles", {}));
     {
       const nav = (navigator.language || "en-US").toLowerCase();
@@ -167,7 +172,24 @@ export function Flow() {
     save("oioi.handles", handles);
     save("oioi.lang", lang);
     save("oioi.history", history);
-  }, [ready, me, friends, handles, lang, history]);
+    save("oioi.cats", cats);
+  }, [ready, me, friends, handles, lang, history, cats]);
+
+  // every new person gets the next kind of cat (glasses, tongue, hearts...), and keeps it
+  useEffect(() => {
+    if (!ready) return;
+    setCats((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const f of friends) {
+        if (!next[f]) {
+          next[f] = ACCESSORIES[Object.keys(next).length % ACCESSORIES.length];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [ready, friends]);
 
   useEffect(() => {
     if (!busy) return;
@@ -477,30 +499,33 @@ export function Flow() {
 
   if (!ready) return <Screen key={step} tone="lime" title={TAGLINE}><div className="center"><MascotFrame mood="sleepy" tone="lime" /></div></Screen>;
 
+  if (step === "camera") {
+    return (
+      <CameraView
+        onClose={() => setStep("home")}
+        onShot={(url) => {
+          setPhoto(url);
+          setStep("talk");
+        }}
+        onFile={(f) => onPhoto(f)}
+      />
+    );
+  }
+
   if (step === "home") {
     return (
-      <Screen key={step} tone="lime" title={<>Snap it.<br />Say it.<br />Settled.</>}>
-        {toast && <p className="toast">{toast}</p>}
+      <Screen key={step} tone="lime" title={<>Split bills<br />by talking.</>} sub={TAGLINE}>
+        {toast && <p className="toast"><Icon name="check" /> {toast}</p>}
         <MascotFrame mood="happy" tone="blue" />
-        <label className="btn big">
-          📸 Snap the receipt
-          <input
-            className="hidden"
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={(e) => {
-              onPhoto(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        <button className="btn big" onClick={() => setStep("camera")}>
+          <Icon name="camera" /> Snap the receipt
+        </button>
         <button className="btn ghost" onClick={() => setStep("talk")}>
-          🎤 No receipt? Just talk
+          <Icon name="mic" /> No receipt? Just talk
         </button>
         {history.length > 0 && (
           <button className="btn ghost" onClick={() => setStep("bills")}>
-            📒 My bills{openBills > 0 ? ` · ${openBills} open` : ""}
+            <Icon name="bills" /> My bills{openBills > 0 ? ` · ${openBills} open` : ""}
           </button>
         )}
         {error && <p className="err">{error}</p>}
@@ -544,10 +569,10 @@ export function Flow() {
             <div className="row">
               {micOk ? (
                 <button className={`btn ${listening ? "rec" : "ghost"}`} onClick={toggleMic}>
-                  {listening ? "⏺ Listening… tap to stop" : "🎤 Talk instead"}
+                  {listening ? <><Icon name="stop" /> Listening… tap to stop</> : <><Icon name="mic" /> Talk instead</>}
                 </button>
               ) : (
-                <p className="fine">Tip: use the 🎤 on your keyboard to dictate.</p>
+                <p className="fine">Tip: use the mic on your keyboard to dictate.</p>
               )}
               <select value={lang} onChange={(e) => { wantRef.current = false; recRef.current?.stop(); setListening(false); setLang(e.target.value); }} aria-label="Voice language">
                 {LANGS.map((l) => (
@@ -578,7 +603,7 @@ export function Flow() {
                 <div className="chips">
                   {pastGroups().map((g) => (
                     <button key={g.join("|")} className="chip" onClick={() => setPresent(g)}>
-                      👯 {g.slice(0, 3).join(", ")}
+                      <Icon name="users" /> {g.slice(0, 3).join(", ")}
                       {g.length > 3 ? ` +${g.length - 3}` : ""}
                     </button>
                   ))}
@@ -594,8 +619,7 @@ export function Flow() {
                       aria-pressed={isPresent(f)}
                       aria-label={f}
                     >
-                      {isPresent(f) && <span className="shades" aria-hidden>😎</span>}
-                      <span className="ini">{(f[0] || "?").toUpperCase()}</span>
+                      <Cat mood={isPresent(f) ? "happy" : "sleepy"} accessory={isPresent(f) ? cats[f] : undefined} />
                     </button>
                     <span className="bname">{f}</span>
                     {editPeople && (
@@ -620,7 +644,7 @@ export function Flow() {
                 </div>
               </div>
               <small>
-                Tap who's at this meal. Only the ones with shades are included. I'll also pick up any names you say.{" "}
+                Tap who's at this meal. I'll also pick up any names you say.{" "}
                 {friends.length > 0 && (
                   <button className="link inline" onClick={() => setEditPeople((v) => !v)}>
                     {editPeople ? "Done" : "Edit contacts"}
@@ -637,7 +661,7 @@ export function Flow() {
             )}
 
             <button className="btn big stick" onClick={split}>
-              Split it ✨
+              Split it <Icon name="arrow" />
             </button>
           </>
         )}
@@ -648,41 +672,45 @@ export function Flow() {
   if (step === "bills") {
     const money = (c: number, cur: string) => formatMoney(c, cur);
     return (
-      <Screen key={step} tone="peach" title="My bills" kicker="Saved on this phone" onBack={() => setStep("home")}>
+      <Screen key={step} tone="peach" title="My bills" onBack={() => setStep("home")}>
         {history.length === 0 && <p className="lead">Nothing yet. Split a bill and it will be saved here.</p>}
         {history.map((e) => {
           const u = unpaidOf(e);
           return (
-            <div key={e.hash} className="card">
-              <div className="trow">
-                <span>
-                  {e.title}
-                  <br />
-                  <small className="fine left">{prettyDate(e.date)} · {e.payer} paid</small>
-                </span>
-                <strong>{u.total > 0 ? `${money(u.total, e.currency)} open` : "Settled ✓"}</strong>
+            <div key={e.hash} className="card billcard">
+              <div className="billhead">
+                <div>
+                  <div className="billtitle">{e.title}</div>
+                  <div className="fine left">
+                    {prettyDate(e.date)} · {e.payer} paid
+                  </div>
+                </div>
+                <span className={`status ${u.total > 0 ? "open" : "done"}`}>{u.total > 0 ? `${money(u.total, e.currency)} open` : "All settled"}</span>
               </div>
               {u.rows.map((r) => (
-                <div key={r.name} className="trow">
-                  <span>{r.name}</span>
-                  <span className="row2">
-                    {!r.paid && (
-                      <button className="link inline" onClick={() => sendTo(e.hash, e.title, e.payer, e.currency, r.name, r.cents)}>
-                        {sentTo === `${e.hash}:${r.name}` ? "Copied ✓" : "Remind"}
-                      </button>
-                    )}
-                    <button className={`chip ${r.paid ? "on" : ""}`} onClick={() => togglePaidFor(e, r.name)}>
-                      {r.paid ? "Paid ✓" : `Owes ${money(r.cents, e.currency)}`}
-                    </button>
-                  </span>
+                <div key={r.name} className="billrow">
+                  <div className="who2">
+                    <strong>{r.name}</strong>
+                    <span className="fine left">{money(r.cents, e.currency)}</span>
+                  </div>
+                  <button
+                    className="pill"
+                    disabled={r.paid}
+                    onClick={() => sendTo(e.hash, e.title, e.payer, e.currency, r.name, r.cents)}
+                  >
+                    <Icon name="bell" /> {sentTo === `${e.hash}:${r.name}` ? "Copied" : "Remind"}
+                  </button>
+                  <button className={`pill ${r.paid ? "on" : ""}`} onClick={() => togglePaidFor(e, r.name)}>
+                    <Icon name="check" /> Paid
+                  </button>
                 </div>
               ))}
-              <div className="row">
-                <button className="btn ghost" onClick={() => editBill(e)}>
-                  Edit
+              <div className="billfoot">
+                <button className="pill wide" onClick={() => editBill(e)}>
+                  <Icon name="pencil" /> Edit
                 </button>
                 <button
-                  className="btn ghost"
+                  className="pill wide"
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(`${window.location.origin}/b/${e.hash}`);
@@ -693,16 +721,16 @@ export function Flow() {
                     }
                   }}
                 >
-                  {copied ? "Copied ✓" : "Copy link"}
+                  <Icon name="copy" /> {copied ? "Copied" : "Copy link"}
                 </button>
-                <button className="link" onClick={() => setHistory((h) => h.filter((x) => x.hash !== e.hash))}>
-                  Remove
+                <button className="pill sq" onClick={() => setHistory((h) => h.filter((x) => x.hash !== e.hash))} aria-label="Remove this bill">
+                  <Icon name="trash" />
                 </button>
               </div>
             </div>
           );
         })}
-        <p className="fine">Bills live on this phone only. Tick “Paid” when someone pays you back.</p>
+        <p className="fine">Bills are saved on this phone. Mark people as paid when they pay you back.</p>
       </Screen>
     );
   }
@@ -717,7 +745,7 @@ export function Flow() {
           <input value={bill.title} onChange={(e) => patchBill({ title: e.target.value })} placeholder="Sushi night" maxLength={60} />
         </label>
 
-        {unclear && <p className="note">🐾 {unclear}</p>}
+        {unclear && <p className="note">{unclear}</p>}
         {unassigned > 0 && !unclear && (
           <p className="note">
             {unassigned} item{unassigned > 1 ? "s" : ""} not assigned, so {unassigned > 1 ? "they're" : "it's"} shared by everyone. Tap names to change.
@@ -826,7 +854,7 @@ export function Flow() {
           <div className="chips">
             {HANDLE_KEYS.map((k) => (
               <button key={k} className={`chip ${handles[k] ? "on" : ""} ${payPick === k ? "pick" : ""}`} onClick={() => setPayPick(payPick === k ? null : k)}>
-                {handles[k] ? "✓ " : ""}
+                {handles[k] ? <Icon name="check" /> : null}
                 {{ venmo: "Venmo", paypal: "PayPal", cashapp: "Cash App", revolut: "Revolut", monzo: "Monzo", wise: "Wise", zelle: "Zelle", other: "Bank / other" }[k]}
               </button>
             ))}
@@ -855,7 +883,7 @@ export function Flow() {
         </div>
 
         <button className="btn big stick" onClick={makeLink}>
-          Looks right, get the link →
+          Looks right, get the link <Icon name="arrow" />
         </button>
       </Screen>
     );
@@ -877,25 +905,25 @@ export function Flow() {
                 <small className="fine left">{money(s.cents)}</small>
               </span>
               <button className="btn small" onClick={() => sendTo(hash, bill.title, bill.payer, bill.currency, s.from, s.cents)}>
-                {sentTo === `${hash}:${s.from}` ? "Copied ✓" : "Send"}
+                {sentTo === `${hash}:${s.from}` ? "Copied" : <><Icon name="send" /> Send</>}
               </button>
             </div>
           ))}
         </div>
         <button className="link" onClick={copy}>
-          {copied ? "Copied ✓" : "Or copy one link for the group chat"}
+          {copied ? "Copied" : "Or copy one link for the group chat"}
         </button>
         <button
           className="btn big stick"
           onClick={() => {
             reset();
-            setToast("✓ Saved in My bills");
+            setToast("Saved in My bills");
           }}
         >
           Done
         </button>
         <button className="link" onClick={() => setStep("review")}>
-          ✏️ Edit the bill
+          <Icon name="pencil" /> Edit the bill
         </button>
         <p className="fine">Saved in My bills on this phone. Tick people off there as they pay you back.</p>
       </Screen>

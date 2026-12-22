@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Cat } from "./Cat";
+import { Icon } from "./Icon";
 import { APP_NAME } from "@/lib/config";
 
 export type Tone = "lime" | "blue" | "coral" | "lav" | "peach";
@@ -9,12 +10,14 @@ export function Screen({
   tone,
   title,
   kicker,
+  sub,
   onBack,
   children,
 }: {
   tone: Tone;
   title: ReactNode;
   kicker?: string;
+  sub?: string;
   onBack?: () => void;
   children: ReactNode;
 }) {
@@ -25,7 +28,7 @@ export function Screen({
           <div className="brandrow">
             {onBack ? (
               <button className="back" onClick={onBack} aria-label="Back">
-                ←
+                <Icon name="back" />
               </button>
             ) : (
               <span className="brand">
@@ -35,6 +38,7 @@ export function Screen({
             {kicker && <span className="kicker">{kicker}</span>}
           </div>
           <h1 className="title">{title}</h1>
+          {sub && <p className="sub">{sub}</p>}
         </header>
         <section className="sheet">{children}</section>
       </main>

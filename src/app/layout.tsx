@@ -4,7 +4,7 @@ import { APP_NAME, TAGLINE } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: { default: `${APP_NAME}: split the bill`, template: `%s · ${APP_NAME}` },
-  description: `${TAGLINE} Snap a receipt, say who had what, send one link. No account.`,
+  description: `${TAGLINE} No account needed.`,
   manifest: "/manifest.webmanifest",
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },

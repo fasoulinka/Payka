@@ -23,3 +23,18 @@ describe("pixel cat", () => {
     }
   });
 });
+
+import { ACCESSORIES as _ACC } from "./cat";
+describe("cat accessories", () => {
+  it.each(_ACC)("%s stays inside the grid and changes the cat", (acc) => {
+    const plain = catPixels("happy");
+    const px = catPixels("happy", acc);
+    for (const p of px) {
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThan(CAT_W);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThan(CAT_H);
+    }
+    expect(JSON.stringify(px)).not.toBe(JSON.stringify(plain));
+  });
+});
