@@ -6,6 +6,8 @@ import { CameraView } from "./Camera";
 import { Icon } from "./Icon";
 import { ACCESSORIES, type Accessory } from "@/lib/cat";
 import { Screen } from "./Screen";
+import { LiveBillCard } from "./LiveBillCard";
+import { createLive, liveEnabled, newSecret } from "@/lib/live";
 import { APP_NAME, TAGLINE } from "@/lib/config";
 import { fileToResizedDataUrl, load, newId, save } from "@/lib/client";
 import {
@@ -26,7 +28,7 @@ import {
 } from "@/lib/split";
 
 type Step = "home" | "camera" | "talk" | "review" | "share" | "bills";
-type Entry = { hash: string; title: string; date: string; payer: string; people: string[]; currency: string };
+type Entry = { hash: string; title: string; date: string; payer: string; people: string[]; currency: string; live?: { id: string; secret: string } };
 
 const BUBBLE_COLORS = ["#f6c6d8", "#f9d5e0", "#f2b5cb", "#e9b8e2", "#ffd3da"];
 function colorFor(name: string) {
@@ -138,6 +140,8 @@ export function Flow() {
   const [sentTo, setSentTo] = useState("");
   const [payPick, setPayPick] = useState<keyof Handles | null>(null);
   const [toast, setToast] = useState("");
+  const [pickMode, setPickMode] = useState(false);
+  const [liveRef, setLiveRef] = useState<{ id: string; secret: string } | null>(null);
   const [busyIdx, setBusyIdx] = useState(0);
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
@@ -368,11 +372,27 @@ export function Flow() {
     setStep("home");
   }
 
-  function makeLink() {
+  async function makeLink() {
     if (!bill) return;
     const final: Bill = { ...bill, handles: cleanHandles(handles) };
-    const hash = encodeBill(final);
-    setLink(`${window.location.origin}/b/${hash}`);
+    let hash = encodeBill(final);
+    let live: { id: string; secret: string } | undefined;
+    if (pickMode && liveEnabled()) {
+      setBusy(true);
+      try {
+        const secret = newSecret();
+        const id = await createLive(final, secret);
+        live = { id, secret };
+        hash = `live-${id}`;
+      } catch {
+        setBusy(false);
+        setError("Couldn't make a pick-your-items link right now. Try again, or turn that option off.");
+        return;
+      }
+      setBusy(false);
+    }
+    setLiveRef(live ?? null);
+    setLink(live ? `${window.location.origin}/l/${live.id}` : `${window.location.origin}/b/${hash}`);
     const entry: Entry = {
       hash,
       title: final.title.trim() || `Bill · ${prettyDate(billDate || todayISO())}`,
@@ -380,8 +400,9 @@ export function Flow() {
       payer: final.payer,
       people: final.people,
       currency: final.currency,
+      live,
     };
-    if (editingHash && editingHash !== hash) {
+    if (editingHash && editingHash !== hash && !live) {
       const oldPaid = load<Record<string, boolean>>(`oioi.paid.${editingHash}`, {});
       save(`oioi.paid.${hash}`, oldPaid);
     }
@@ -467,8 +488,8 @@ export function Flow() {
   }
 
   async function sendTo(hash: string, title: string, payer: string, currency: string, name: string, cents: number) {
-    const url = `${window.location.origin}/b/${hash}?for=${encodeURIComponent(name)}`;
-    const text = `Hey ${name}! Your share for ${title || "our bill"} is ${formatMoney(cents, currency)}. Tap to pay ${payer}:`;
+    const url = `${window.location.origin}${hash.startsWith("live-") ? `/l/${hash.slice(5)}` : `/b/${hash}`}?for=${encodeURIComponent(name)}`;
+    const text = cents > 0 ? `Hey ${name}! Your share for ${title || "our bill"} is ${formatMoney(cents, currency)}. Tap to pay ${payer}:` : `Hey ${name}! Tap what you had on ${title || "our bill"} and pay ${payer}:`;
     if (typeof navigator !== "undefined" && "share" in navigator) {
       try {
         await navigator.share({ text, url });
@@ -675,6 +696,26 @@ export function Flow() {
       <Screen key={step} tone="peach" title="My bills" onBack={() => setStep("home")}>
         {history.length === 0 && <p className="lead">Nothing yet. Split a bill and it will be saved here.</p>}
         {history.map((e) => {
+          if (e.live)
+            return (
+              <LiveBillCard
+                key={e.hash}
+                e={{ ...e, live: e.live }}
+                dateText={prettyDate(e.date)}
+                remindedKey={sentTo.startsWith(`${e.hash}:`) ? sentTo.split(":").slice(1).join(":") : ""}
+                onRemind={async (name) => {
+                  if (name) return sendTo(e.hash, e.title, e.payer, e.currency, name, 0);
+                  try {
+                    await navigator.clipboard.writeText(`${window.location.origin}/l/${e.live!.id}`);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                onRemove={() => setHistory((h) => h.filter((x) => x.hash !== e.hash))}
+              />
+            );
           const u = unpaidOf(e);
           return (
             <div key={e.hash} className="card billcard">
@@ -792,13 +833,6 @@ export function Flow() {
             <MoneyInput cents={bill.tipCents} onChange={(c) => patchBill({ tipCents: Math.max(0, c) })} label="Tip" />
           </label>
           <label className="field">
-            <span>Tax &amp; tip split</span>
-            <select value={bill.evenFees ? "even" : "fair"} onChange={(e) => patchBill({ evenFees: e.target.value === "even" ? true : undefined })}>
-              <option value="fair">By what each had</option>
-              <option value="even">Evenly, same for all</option>
-            </select>
-          </label>
-          <label className="field">
             <span>Who paid?</span>
             <select value={bill.payer} onChange={(e) => patchBill({ payer: e.target.value })}>
               {bill.people.map((p) => (
@@ -882,8 +916,19 @@ export function Flow() {
           <p className="fine left">Saved on this phone. Friends get a button that opens your app. {APP_NAME} never touches money.</p>
         </div>
 
-        <button className="btn big stick" onClick={makeLink}>
-          Looks right, get the link <Icon name="arrow" />
+        <p className="fine left">Tax and tip are split fairly, in proportion to what each person had.</p>
+        {liveEnabled() && (
+          <label className="switchrow">
+            <input type="checkbox" checked={pickMode} onChange={(e) => setPickMode(e.target.checked)} />
+            <span>
+              <strong>Let friends pick their own items</strong>
+              <small>Each friend taps what they had on their phone. Needs the bill saved online.</small>
+            </span>
+          </label>
+        )}
+        {error && <p className="err">{error}</p>}
+        <button className="btn big stick" onClick={makeLink} disabled={busy}>
+          {busy ? "Making your link…" : <>Looks right, get the link <Icon name="arrow" /></>}
         </button>
       </Screen>
     );
@@ -891,13 +936,26 @@ export function Flow() {
 
   if (step === "share" && bill && totals) {
     const money = (c: number) => formatMoney(c, bill.currency);
-    const hash = link.split("/b/")[1] || "";
+    const hash = liveRef ? `live-${liveRef.id}` : link.split("/b/")[1] || "";
     return (
       <Screen key={step} tone="lime" title="Send it" onBack={() => setStep("review")}>
-        <p className="lead">Each friend gets their own link, so nobody has to pick their name.</p>
+        <p className="lead">{liveRef ? "Each friend taps what they had. You see who has picked in My bills." : "Each friend gets their own link, so nobody has to pick their name."}</p>
         <div className="card flat">
-          {totals.settlements.length === 0 && <p className="fine">Nobody owes anything.</p>}
-          {totals.settlements.map((s) => (
+          {liveRef &&
+            bill.people.filter((p) => p !== bill.payer).map((p) => (
+              <div key={p} className="trow">
+                <span>
+                  <strong>{p}</strong>
+                  <br />
+                  <small className="fine left">picks their items</small>
+                </span>
+                <button className="btn small" onClick={() => sendTo(hash, bill.title, bill.payer, bill.currency, p, 0)}>
+                  {sentTo === `${hash}:${p}` ? "Copied" : <><Icon name="send" /> Send</>}
+                </button>
+              </div>
+            ))}
+          {!liveRef && totals.settlements.length === 0 && <p className="fine">Nobody owes anything.</p>}
+          {!liveRef && totals.settlements.map((s) => (
             <div key={s.from} className="trow">
               <span>
                 <strong>{s.from}</strong>

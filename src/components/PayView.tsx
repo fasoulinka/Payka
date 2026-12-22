@@ -8,7 +8,7 @@ import { APP_NAME } from "@/lib/config";
 import { load, save } from "@/lib/client";
 import { allocate, computeTotals, formatMoney, participants, paymentLinks, type Bill } from "@/lib/split";
 
-export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: string }) {
+export function PayView({ bill, hash, who, onBack, onPaid, note }: { bill: Bill; hash: string; who?: string; onBack?: () => void; onPaid?: (name: string, paid: boolean) => void; note?: string }) {
   const [ready, setReady] = useState(false);
   const [iam, setIam] = useState<string | null>(null);
   const [paid, setPaid] = useState<Record<string, boolean>>({});
@@ -36,6 +36,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
     const next = { ...paid, [name]: !paid[name] };
     setPaid(next);
     save(paidKey, next);
+    onPaid?.(name, !!next[name]);
   }
   async function copyText(id: string, text: string) {
     try {
@@ -112,7 +113,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
   /* ------------------------- the person who paid ----------------------- */
   if (iam === bill.payer) {
     return (
-      <Screen tone="lav" title={<>You paid.<br />Here's who owes you.</>} kicker={label} onBack={() => setIam(null)}>
+      <Screen tone="lav" title={<>You paid.<br />Here's who owes you.</>} kicker={label} onBack={onBack ?? (() => setIam(null))}>
         <MascotFrame mood="money" tone="lime" />
         <div className="card">
           {totals.settlements.length === 0 && <p className="fine">Nobody owes anything.</p>}
@@ -143,7 +144,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
       tone={isPaid ? "lime" : "peach"}
       title={isPaid ? <>All square!</> : <>Hey {iam}!</>}
       kicker={label}
-      onBack={() => setIam(null)}
+      onBack={onBack ?? (() => setIam(null))}
     >
       <MascotFrame mood={isPaid ? "happy" : "money"} tone={isPaid ? "lime" : "blue"} />
       <div className="amountcard">
@@ -196,6 +197,7 @@ export function PayView({ bill, hash, who }: { bill: Bill; hash: string; who?: s
           <span>{money(mine.total)}</span>
         </div>
       </div>
+      {note && <p className="fine">{note}</p>}
       <p className="fine">“Paid” is only remembered on this phone. {APP_NAME} never moves money; the buttons open your own payment app.</p>
     </Screen>
   );

@@ -241,3 +241,16 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); outline: n
 @keyframes flash { from { opacity: 0.9; } to { opacity: 0; } }
 .camerr { position: relative; z-index: 3; margin: auto 24px; background: #fff; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
 .camerr p { margin: 0; font-weight: 500; }
+
+/* pick-your-items */
+.pickrow{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;font:inherit;color:inherit;cursor:pointer}
+.pickrow:last-child{border-bottom:0}
+.pickrow .tick{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line);display:grid;place-items:center;background:#fff}
+.pickrow.on .tick{background:var(--ink);border-color:var(--ink);color:#fff}
+.pickrow .tick .ic{width:14px;height:14px}
+.pickrow .pname small{color:rgba(26,18,22,.55)}
+.pickbar{display:flex;gap:12px;align-items:center;padding:6px 2px}
+.pickcat{width:44px}
+.switchrow{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;text-align:left;padding:10px 2px}
+.switchrow input{width:20px;height:20px;margin-top:2px;accent-color:#e58fb0}
+.switchrow small{display:block;color:rgba(26,18,22,.6);font-weight:400}
